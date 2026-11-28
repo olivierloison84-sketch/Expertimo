@@ -5,3 +5,8 @@ node_modules/
 supabase/.temp/
 
 .private-export/
+
+# Donnees personnelles et documents strategiques : jamais dans le depot
+*.eml
+*.xlsx
+Privency-donnees-privees/
