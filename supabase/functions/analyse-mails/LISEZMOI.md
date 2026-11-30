@@ -24,6 +24,7 @@ tu le saisis toi-même dans ton terminal ou dans l'éditeur SQL Supabase.**
   (`lead.seloger.com.pirate.example`, nom affiché trompeur, etc.) n'est pas reconnu.
 * **Jamais pris pour l'acquéreur** : adresses de portails et de réseaux, « ne pas répondre », `@in.privency.fr`, domaine de l'expéditeur,
   adresses de l'agent (champs To/Cc du mail et adresse de son compte). Un téléphone n'est lu que dans un champ libellé, jamais dans un texte libre ou une signature.
+  Le téléphone **et** l'e-mail ne sont lus que dans le bloc des coordonnées de l'acquéreur (bornes propres à chaque gabarit, `BLOCS_COORDONNEES` et `blocSeLoger` dans `analyse.js`), jamais dans le pied du mail (numéro ou adresse du portail, de l'agence). Borne introuvable, ou valeur non confirmée (SeLoger : au moins deux occurrences dans le bloc) : doute, donc ni téléphone ni e-mail.
 * **Score de confiance** (0 à 100) : e-mail 35, téléphone 20, nom 15, prénom 10, référence 10, message 5, date 5. Seuil : 50.
 * **Contact existant** : rapproché par e-mail (majuscules ignorées). Seuls les champs **vides** sont remplis ; `statut`, `consentement_at`,
   `desinscrit_at`, `etiquettes`, `cycle_vie` ne sont jamais touchés. Un contact désinscrit reste désinscrit.

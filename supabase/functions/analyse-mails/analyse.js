@@ -138,25 +138,14 @@ export function lireLibelles(ls, params) {
   return out;
 }
 // Le texte brut contient parfois des entités (&eacute;) : même décodage que le HTML, sans interpréter de balises.
-const lignesDe = mail => ({
+// liens : le HTML garde une ligne « mailto:… » / « tel:… » à la place des liens de contact (le texte brut des portails les contient déjà).
+const lignesDe = (mail, liens = false) => ({
   texte: lignes(htmlEnTexte(String(mail.corps_texte || '').replace(/</g, '&lt;'))),
-  html: lignes(htmlEnTexte(mail.corps_html || ''))
+  html: lignes(htmlEnTexte(mail.corps_html || '', liens))
 });
 // Texte d'abord, puis HTML pour ce qui manque.
 function lireTexteEtHtml(ls, params) { const a = lireLibelles(ls.texte, params), b = lireLibelles(ls.html, params); for (const k of Object.keys(b)) if (!(k in a)) a[k] = b[k]; return a; }
 
-// href="mailto:..." / href="tel:..." du HTML, sans expression régulière.
-function hrefs(html, schema, max = 20) {
-  const h = String(html || '').slice(0, MAX_ENTREE), out = [], motif = schema + ':';
-  let i = 0;
-  while (out.length < max) {
-    const j = h.indexOf(motif, i); if (j < 0) break;
-    const d = j + motif.length; let k = d;
-    while (k < h.length && k - d < 120 && !'"\'<> '.includes(h[k])) k++;
-    out.push(h.slice(d, k)); i = Math.max(k, d);
-  }
-  return out;
-}
 // Contenu d'une balise XML simple <nom>...</nom> (le XML d'un mail est une donnée, jamais interprété par un analyseur XML).
 function balise(xml, nom) {
   const o = xml.indexOf('<' + nom + '>'); if (o < 0) return null;
@@ -164,9 +153,31 @@ function balise(xml, nom) {
   return htmlEnTexte(xml.slice(o + nom.length + 2, f).replace('<![CDATA[', '').replace(']]>', '')).trim();
 }
 
+// ───────── Bloc des coordonnées de l'acquéreur ─────────
+// Le téléphone et l'e-mail de l'acquéreur ne sont lus QUE dans le bloc de ses coordonnées. Le reste du mail (pied, signature, numéro
+// et adresse du portail ou de l'agence) contient aussi des « Téléphone : » et des « mailto: » qui ne sont pas les siens : sans ce bornage,
+// un acquéreur sans téléphone se voyait attribuer le numéro du pied. Bornes propres à chaque gabarit, posées sur des libellés (jamais sur
+// des positions). Borne introuvable ou résultat douteux : pas de téléphone, pas d'e-mail (le mail part en « à vérifier » si rien d'autre ne suffit).
+const commence = (l, marqueurs) => { const c = cle(l); return marqueurs.some(m => c.startsWith(m)); };
+const BLOCS_COORDONNEES = {
+  leboncoin: { fin: ['repondre'] },                                                                       // du haut du mail au bouton « Répondre dans la messagerie »
+  figaro: { debut: ['voici ses coordonnees'], fin: ['conseil'] },                                         // « Voici ses coordonnées » jusqu'à « Conseil »
+  avendrealouer: { debut: ['informations contact'], fin: ['message', 'caracteristiques', 'repondre'] }    // « Informations contact » jusqu'au libellé ou bouton suivant
+};
+export function blocCoordonnees(ls, def) {
+  if (!def || !def.fin) return null;
+  let d = 0;
+  if (def.debut) { d = ls.findIndex(l => commence(l, def.debut)); if (d < 0) return null; d++; }
+  const f = ls.findIndex((l, i) => i >= d && commence(l, def.fin));
+  return f < 0 ? null : ls.slice(d, f);
+}
+
 // ───────── Extracteurs (code fixe ; paramètres dans regles_extraction) ─────────
-function brutLibelles(mail, params, exp) {
-  const r = lireTexteEtHtml(lignesDe(mail), params), o = {};
+function brutLibelles(mail, params, exp, base) {
+  const ls = lignesDe(mail), r = lireTexteEtHtml(ls, params), o = {};
+  const def = params.bloc || BLOCS_COORDONNEES[base && base.portail];
+  const c = lireTexteEtHtml({ texte: blocCoordonnees(ls.texte, def) || [], html: blocCoordonnees(ls.html, def) || [] }, params);
+  r.email = c.email; r.telephone = c.telephone;          // seul le bloc des coordonnées compte pour ces deux champs
   for (const c of ['email', 'telephone', 'ville', 'reference', 'message', 'prenom', 'nom']) if (r[c]) o[c] = r[c];
   if (r.nom_complet && !r.nom) Object.assign(o, separerNomComplet(r.nom_complet));
   if (!o.prenom && params.prenom_expediteur_suffixe && exp && exp.nomAffiche) {
@@ -179,12 +190,37 @@ function brutLibelles(mail, params, exp) {
   }
   return o;
 }
+// SeLoger : le bloc de l'acquéreur commence après la dernière fiche de bien (« Ref. de l'annonce ») et s'arrête après le bouton « Répondre » et
+// ses liens (mailto:, tel:, numéro affiché). Le pied de mail (numéro du portail) vient plus loin, séparé par du texte. Une valeur n'est retenue que
+// si elle apparaît au moins deux fois dans le bloc (lien + affichage, ou lien du bouton) : un numéro isolé est un doute, donc rejeté.
+const numeroSeul = l => { for (const c of l) if (!(c >= '0' && c <= '9') && !' +.-()/'.includes(c)) return false; return l.length > 0; };
+const lienOuNumero = l => { const c = cle(l); return c.startsWith('mailto:') || c.startsWith('tel:') || numeroSeul(l); };
+export function blocSeLoger(ls, params) {
+  const refs = (params.reference || ["ref. de l'annonce"]).map(cle);
+  let d = -1; ls.forEach((l, i) => { if (commence(l, refs)) d = i; });
+  if (d < 0) return null;
+  const bouton = ls.findIndex((l, i) => i > d && cle(l) === 'repondre');
+  if (bouton < 0) return null;
+  let f = bouton + 1; while (f < ls.length && lienOuNumero(ls[f])) f++;
+  return ls.slice(d + 1, f);
+}
+function coordonneesSeLoger(bloc) {
+  const liens = (schema) => bloc.filter(l => cle(l).startsWith(schema + ':')).map(l => l.slice(schema.length + 1).trim());
+  const out = {};
+  const e = (liens('mailto')[0] || '').toLowerCase();
+  if (e && bloc.filter(l => l.toLowerCase().includes(e)).length >= 2) out.email = e;
+  const t = normaliserTelephone(liens('tel')[0]);
+  if (t && bloc.filter(l => { const n = normaliserTelephone(cle(l).startsWith('tel:') ? l.slice(4) : l); return n && n.normalise === t.normalise; }).length >= 2) out.telephone = t.normalise;
+  return out;
+}
 function brutSeLoger(mail, params) {
-  const ls = lignesDe(mail), o = {};
-  const mails = ls.texte.filter(l => cle(l).startsWith('mailto:')).map(l => l.slice(7)).concat(hrefs(mail.corps_html, 'mailto'));
-  const tels = ls.texte.filter(l => cle(l).startsWith('tel:')).map(l => l.slice(4)).concat(hrefs(mail.corps_html, 'tel'));
-  if (mails.length) o.email = mails[0];
-  if (tels.length) o.telephone = tels[0];          // le premier est celui de l'acquéreur ; les suivants sont ceux du portail
+  const ls = lignesDe(mail, true), o = {};
+  for (const src of [ls.texte, ls.html]) {
+    const bloc = blocSeLoger(src, params); if (!bloc) continue;
+    const c = coordonneesSeLoger(bloc);
+    if (c.email && !o.email) o.email = c.email;
+    if (c.telephone && !o.telephone) o.telephone = c.telephone;
+  }
   for (const src of [ls.texte, ls.html]) for (const l of src) {
     if (o.nom || o.prenom) break;
     const mots = l.split(' '), k = mots.findIndex(w => cle(w).startsWith("s'interesse"));
@@ -244,7 +280,7 @@ export function analyserMail(mail, formats, ctx = {}) {
   const regles = format.regles_extraction || {};
   const extracteur = EXTRACTEURS[regles.extracteur];
   if (!extracteur) return { resultat: 'a_verifier', ...base, note: 'extracteur_inconnu' };
-  let brut; try { brut = extracteur(mail, regles, exp); } catch (e) { return { resultat: 'a_verifier', ...base, note: 'extraction_en_echec' }; }
+  let brut; try { brut = extracteur(mail, regles, exp, base); } catch (e) { return { resultat: 'a_verifier', ...base, note: 'extraction_en_echec' }; }
 
   const notes = [];
   const exclusAdresses = new Set((ctx.adressesExclues || []).map(a => String(a).toLowerCase()));

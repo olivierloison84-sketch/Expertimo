@@ -18,7 +18,22 @@ const BLOCS = new Set(['br', 'p', 'div', 'tr', 'li', 'ul', 'ol', 'table', 'h1', 
 
 // HTML -> texte, en un seul passage (jamais d'expression régulière sur le HTML entier). Les balises, scripts, styles et
 // commentaires disparaissent. Les liens ne sont pas suivis ; l'adresse d'un lien n'apparaît pas dans le texte.
-export function htmlEnTexte(html) {
+// liens = true : un lien « mailto: » ou « tel: » laisse une ligne « mailto:valeur » / « tel:valeur » à sa place (comme le texte brut des portails),
+// pour que l'adresse et le numéro puissent être situés par rapport au reste du mail. Le lien n'est jamais suivi.
+function lienContact(dedans) {
+  const bas = dedans.toLowerCase(); let p = bas.indexOf('href');
+  if (p < 0) return null;
+  p += 4; while (bas[p] === ' ') p++;
+  if (bas[p] !== '=') return null;
+  p++; while (bas[p] === ' ') p++;
+  const q = dedans[p] === '"' || dedans[p] === "'" ? dedans[p] : '';
+  if (q) p++;
+  let f = p; while (f < dedans.length && f - p < 200 && (q ? dedans[f] !== q : dedans[f] !== ' ')) f++;
+  const v = dedans.slice(p, f).trim(), vb = v.toLowerCase();
+  const schema = vb.startsWith('mailto:') ? 'mailto:' : vb.startsWith('tel:') ? 'tel:' : null;
+  return schema ? schema + decoderEntites(v.slice(schema.length)).split('?')[0].trim() : null;
+}
+export function htmlEnTexte(html, liens = false) {
   const h = String(html || '').slice(0, MAX_ENTREE);
   let out = '', i = 0, bas = null, fermant = -2;       // fermant : dernier « > » trouvé (la recherche ne repart jamais en arrière : temps linéaire)
   const n = h.length;
@@ -40,6 +55,7 @@ export function htmlEnTexte(html) {
       if (fin < 0) { i = n; } else { const g = h.indexOf('>', fin); i = g < 0 ? n : g + 1; }
       continue;
     }
+    if (liens && nom === 'a' && dedans[0] !== '/') { const l = lienContact(dedans); if (l) { out += '\n' + l + '\n'; continue; } }
     if (BLOCS.has(nom)) out += '\n'; else if (nom === 'td' || nom === 'th') out += ' ';
   }
   return decoderEntites(out);

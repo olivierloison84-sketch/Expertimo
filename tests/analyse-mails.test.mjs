@@ -62,6 +62,42 @@ await test('AVendreALouer : libellés sur la ligne, entités HTML dans le texte'
   attendu(r, { prenom: 'Robin', nom: 'Exemple', email: 'robin.exemple@example.test', telephone: '0644556677' }); assert.match(r.demande.message, /disponible/); assert.strictEqual(r.portail, 'avendrealouer'); });
 await test('score de confiance renseigné, seuil respecté', () => { for (const m of [F.leboncoin(), F.seloger(), F.bienici(), F.figaro(), F.avendrealouer()]) { const r = analyser(m); assert.ok(r.score >= SEUIL_CONFIANCE && r.score <= 100, r.format); } });
 
+// ───────── Téléphone et e-mail : seulement le bloc des coordonnées de l'acquéreur, jamais le pied du mail ─────────
+// Un acquéreur sans téléphone (ou sans e-mail) ne doit pas se voir attribuer le numéro (ou l'adresse) du pied : portail, agence, signature.
+const PIED_TEL = 'Téléphone : 01 40 00 12 34', PIED_MAIL = 'E-mail : contact.pied@example.test';
+const avecPied = (m, ...ls) => ({ ...m, corps_texte: m.corps_texte + '\n' + ls.join('\n') });
+const sansCoordonnee = (r, quoi) => { assert.strictEqual(r.contact[quoi], null, quoi + ' du pied attribué à l\'acquéreur'); if (quoi === 'telephone') assert.strictEqual(r.contact.telephone_normalise, null); };
+await test('téléphone : leboncoin, avec et sans téléphone acquéreur (numéro en pied)', () => {
+  let r = analyser(avecPied(F.leboncoin(), PIED_TEL)); assert.strictEqual(r.contact.telephone, '0612345678', 'celui de l\'acquéreur, pas celui du pied');
+  r = analyser(avecPied(F.leboncoin({ tel: false }), PIED_TEL)); sansCoordonnee(r, 'telephone'); assert.strictEqual(r.resultat, 'parse', 'l\'e-mail suffit');
+  r = analyser(avecPied(F.leboncoin({ tel: false }), 'tel: 01 40 00 12 34', '01 40 00 12 34')); sansCoordonnee(r, 'telephone'); });
+await test('téléphone : seloger, avec et sans téléphone acquéreur (second « tel: » en pied)', () => {
+  let r = analyser(avecPied(F.seloger(), 'tel:+33140001234')); assert.strictEqual(r.contact.telephone, '0687654321');
+  r = analyser(F.seloger({ tel: false })); sansCoordonnee(r, 'telephone'); assert.strictEqual(r.resultat, 'parse'); assert.strictEqual(r.contact.email, 'dominique.exemple@example.test');
+  r = analyser(avecPied(F.seloger({ tel: false }), 'tel:+33140001234', PIED_TEL)); sansCoordonnee(r, 'telephone');
+  // doute : un « tel: » seul, collé au bouton, sans rien qui le confirme dans le bloc, n'est pas retenu
+  const seul = F.seloger({ tel: false }); seul.corps_texte = seul.corps_texte.replace('Répondre\n', 'Répondre\ntel:+33140001234\n'); sansCoordonnee(analyser(seul), 'telephone'); });
+await test('téléphone : seloger en HTML (liens href), avec et sans téléphone acquéreur', () => {
+  let r = analyser(F.selogerHtml()); attendu(r, { prenom: 'Dominique', nom: 'Exemple', email: 'dominique.exemple@example.test', telephone: '0687654321', bien_reference: '1234_56789' });
+  r = analyser(F.selogerHtml({ tel: false })); sansCoordonnee(r, 'telephone'); assert.strictEqual(r.resultat, 'parse'); assert.strictEqual(r.contact.email, 'dominique.exemple@example.test'); });
+await test('téléphone : avendrealouer, avec et sans téléphone acquéreur (numéro en pied)', () => {
+  let r = analyser(avecPied(F.avendrealouer(), PIED_TEL)); assert.strictEqual(r.contact.telephone, '0644556677');
+  for (const tel of [false, '']) { r = analyser(avecPied(F.avendrealouer({ tel }), PIED_TEL, 't&eacute;l&eacute;phone : 01 40 00 12 34')); sansCoordonnee(r, 'telephone'); assert.strictEqual(r.resultat, 'parse', 'tel=' + tel); } });
+await test('téléphone : figaro, avec et sans téléphone acquéreur (numéro en pied)', () => {
+  let r = analyser(avecPied(F.figaro(), PIED_TEL)); assert.strictEqual(r.contact.telephone, '0699887766');
+  for (const tel of [false, '']) { r = analyser(avecPied(F.figaro({ tel }), PIED_TEL, 'Téléphone :', '01 40 00 12 34')); sansCoordonnee(r, 'telephone'); assert.strictEqual(r.resultat, 'parse', 'tel=' + tel); } });
+await test('e-mail : même règle (leboncoin, figaro, avendrealouer, seloger) : l\'adresse du pied n\'est jamais celle de l\'acquéreur', () => {
+  for (const [nom, m] of [['leboncoin', F.leboncoin({ email: false })], ['figaro', F.figaro({ email: false })], ['avendrealouer', F.avendrealouer({ email: false })]]) {
+    const r = analyser(avecPied(m, PIED_MAIL, 'Email :', 'contact.pied@example.test')); sansCoordonnee(r, 'email'); assert.strictEqual(r.resultat, 'parse', nom + ' : le téléphone suffit'); }
+  let r = analyser(avecPied(F.seloger({ email: false }), 'mailto:contact.pied@example.test', 'contact.pied@example.test')); sansCoordonnee(r, 'email'); assert.strictEqual(r.resultat, 'parse');
+  r = analyser(F.selogerHtml({ email: false })); sansCoordonnee(r, 'email'); assert.strictEqual(r.resultat, 'parse');
+  assert.strictEqual(analyser(avecPied(F.figaro(), PIED_MAIL)).contact.email, 'sam.exemple@example.test'); });
+await test('bornes introuvables : doute, ni téléphone ni e-mail (gabarit modifié par le portail)', () => {
+  const lb = F.leboncoin(); lb.corps_texte = lb.corps_texte.replace('Répondre dans la messagerie', 'Répondez ici'); let r = analyser(lb);
+  sansCoordonnee(r, 'telephone'); sansCoordonnee(r, 'email'); assert.strictEqual(r.resultat, 'a_verifier');
+  const fi = F.figaro(); fi.corps_texte = fi.corps_texte.replace('Voici ses coordonnées :', 'Ses informations :'); r = analyser(fi); sansCoordonnee(r, 'telephone'); sansCoordonnee(r, 'email');
+  const sl = F.seloger(); sl.corps_texte = sl.corps_texte.replace('Répondre\n', ''); r = analyser(sl); sansCoordonnee(r, 'telephone'); sansCoordonnee(r, 'email'); });
+
 // ───────── Format inconnu, sans rapport, champs manquants ─────────
 await test('format inconnu / sujet inconnu / expéditeur illisible : a_verifier, aucun contact', () => {
   for (const [m, note] of [[{ ...F.seloger(), expediteur: 'x@portail-inconnu.example' }, 'format_inconnu'], [{ ...F.seloger(), sujet: 'Newsletter du mois' }, 'sujet_non_reconnu'], [{ ...F.seloger(), expediteur: 'n\'importe quoi' }, 'expediteur_illisible']]) {
