@@ -48,8 +48,8 @@ export const selogerHtml = (o = {}) => {
 };
 export const bienici = (o = {}) => nouveau({
   expediteur: "Bien'ici <no_reply@bienici.com>", sujet: "Contact prospect-acquéreur pour votre annonce EX_00001 à Villetest",
-  corps_html: `<html><body><!-- <?xml version="1.0" encoding="utf-8" ?><lead><ad><id>x1</id><reference></reference><city>Villetest</city><postalCode>00000</postalCode></ad><contact><phone>${o.tel ?? '0611223344'}</phone><email>${o.email ?? 'alex.exemple@example.test'}</email><date>${o.date ?? '2026-11-28T09:30:00+01:00'}</date></contact></lead> -->
-    <div>Ses coordonnées</div><div>${o.nom ?? 'Alex Exemple'}</div><div>Téléphone : 06 11 22 33 44</div><div>E-mail : ${o.email ?? 'alex.exemple@example.test'}</div><div>RÉFÉRENCE : EX_00001</div></body></html>`
+  corps_html: `<html><body><!-- <?xml version="1.0" encoding="utf-8" ?><lead><ad><id>x1</id><reference></reference><city>Villetest</city><postalCode>00000</postalCode></ad><contact>${o.xml === false || o.tel === false ? '' : `<phone>${o.tel ?? '0611223344'}</phone>`}${o.xml === false || o.email === false ? '' : `<email>${o.email ?? 'alex.exemple@example.test'}</email>`}<date>${o.date ?? '2026-11-28T09:30:00+01:00'}</date></contact></lead> -->
+    <div>Ses coordonnées</div><div>${o.nom ?? 'Alex Exemple'}</div>${o.tel === false ? '' : `<div>Téléphone : ${o.xml === false ? (o.tel ?? '06 11 22 33 44') : '06 11 22 33 44'}</div>`}${o.email === false ? '' : `<div>E-mail : ${o.email ?? 'alex.exemple@example.test'}</div>`}<div>RÉFÉRENCE : EX_00001</div>${o.pied ?? ''}</body></html>`
 });
 export const figaro = (o = {}) => nouveau({
   expediteur: '"Figaro Immobilier" <leads@immobilier.lefigaro.fr>', sujet: 'Figaro Immobilier vous adresse un contact - Annonce EX_00002',

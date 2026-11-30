@@ -237,8 +237,12 @@ function brutBienici(mail) {
     const xml = h.slice(d, f);
     for (const [c, t] of [['email', 'email'], ['telephone', 'phone'], ['ville', 'city'], ['message', 'message'], ['date', 'date']]) { const v = balise(xml, t); if (v) o[c] = v; }
   }
-  const r = lireTexteEtHtml(ls, { champs: { email: ['e-mail', 'email'], telephone: ['telephone'], reference: ['reference'] } });
-  for (const c of ['email', 'telephone', 'reference']) if (!o[c] && r[c]) o[c] = r[c];
+  // Repli sur les libellés : e-mail et téléphone seulement dans le bloc « Ses coordonnées » (jusqu'au message ou à la référence), jamais dans le pied.
+  const def = { debut: ['ses coordonnees'], fin: ['son message', 'message', 'reference'] };
+  const c2 = lireTexteEtHtml({ texte: blocCoordonnees(ls.texte, def) || [], html: blocCoordonnees(ls.html, def) || [] }, { champs: { email: ['e-mail', 'email'], telephone: ['telephone'] } });
+  const r = lireTexteEtHtml(ls, { champs: { reference: ['reference'] } });
+  for (const c of ['email', 'telephone']) if (!o[c] && c2[c]) o[c] = c2[c];
+  if (!o.reference && r.reference) o.reference = r.reference;
   const i = ls.html.findIndex(l => cle(l).startsWith('ses coordonnees'));
   if (i >= 0) { const l = ls.html[i], apres = l.length > 15 ? l.slice(15) : ls.html[i + 1]; Object.assign(o, separerNomComplet(apres)); }
   return o;

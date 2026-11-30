@@ -92,6 +92,14 @@ await test('e-mail : même règle (leboncoin, figaro, avendrealouer, seloger) : 
   let r = analyser(avecPied(F.seloger({ email: false }), 'mailto:contact.pied@example.test', 'contact.pied@example.test')); sansCoordonnee(r, 'email'); assert.strictEqual(r.resultat, 'parse');
   r = analyser(F.selogerHtml({ email: false })); sansCoordonnee(r, 'email'); assert.strictEqual(r.resultat, 'parse');
   assert.strictEqual(analyser(avecPied(F.figaro(), PIED_MAIL)).contact.email, 'sam.exemple@example.test'); });
+await test('téléphone et e-mail : bien ici (XML puis repli sur les libellés), avec et sans coordonnée acquéreur', () => {
+  const pied = '<div>' + PIED_TEL + '</div><div>' + PIED_MAIL + '</div>';
+  for (const xml of [true, false]) {          // xml:false = pas de XML, seul le repli sur les libellés du bloc « Ses coordonnées »
+    const o = { xml, pied }; let r = analyser(F.bienici(o)); assert.strictEqual(r.contact.telephone, '0611223344', 'xml=' + xml); assert.strictEqual(r.contact.email, 'alex.exemple@example.test');
+    r = analyser(F.bienici({ ...o, tel: false })); sansCoordonnee(r, 'telephone'); assert.strictEqual(r.resultat, 'parse', 'xml=' + xml); assert.strictEqual(r.contact.email, 'alex.exemple@example.test');
+    r = analyser(F.bienici({ ...o, email: false })); sansCoordonnee(r, 'email'); assert.strictEqual(r.resultat, 'parse', 'xml=' + xml); assert.strictEqual(r.contact.telephone, '0611223344');
+    r = analyser(F.bienici({ ...o, email: false, tel: false })); sansCoordonnee(r, 'telephone'); sansCoordonnee(r, 'email'); assert.strictEqual(r.resultat, 'a_verifier'); }
+  const sansBloc = F.bienici({ xml: false, pied: '' }); sansBloc.corps_html = sansBloc.corps_html.replace('Ses coordonnées', 'Contact'); const r = analyser(sansBloc); sansCoordonnee(r, 'telephone'); sansCoordonnee(r, 'email'); });
 await test('bornes introuvables : doute, ni téléphone ni e-mail (gabarit modifié par le portail)', () => {
   const lb = F.leboncoin(); lb.corps_texte = lb.corps_texte.replace('Répondre dans la messagerie', 'Répondez ici'); let r = analyser(lb);
   sansCoordonnee(r, 'telephone'); sansCoordonnee(r, 'email'); assert.strictEqual(r.resultat, 'a_verifier');
