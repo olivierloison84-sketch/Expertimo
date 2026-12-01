@@ -9,7 +9,7 @@
 //      des sources collectées ; une rubrique sans donnée n'est pas écrite ; aucun chiffre daté (filtré en plus après coup).
 //   4. Événements à venir : DATAtourisme, récupérés à chaque appel, sans IA, jamais mis en cache.
 // Clés : ANTHROPIC_API_KEY et DATATOURISME_API_KEY (variables Vercel), jamais renvoyées ni journalisées.
-// Accès : agent connecté (jeton Supabase vérifié). Modèle : GUIDE_COMMUNE_MODEL, sinon claude-sonnet-5-5.
+// Accès : agent connecté (jeton Supabase vérifié). Modèle : GUIDE_COMMUNE_MODEL, sinon le modèle de api/_modele.js.
 // Fidélité : rédaction extractive, puis contrôle en code phrase par phrase (verifierPhrase) : toute phrase dont un nom propre,
 // un nombre, une date, une périodicité ou une relation n'est pas dans la source de sa rubrique est supprimée.
 // Format : 3 ou 4 phrases courtes par rubrique, 450 caractères au plus. Vérifiabilité : chaque rubrique enregistre dans le
@@ -17,7 +17,7 @@
 const { createClient } = require('@supabase/supabase-js');
 
 const SUPABASE_URL = 'https://hhqcumnatnslfjpsrmgb.supabase.co';
-const MODELE_DEFAUT = 'claude-sonnet-5-5';
+const { MODELE_IA: MODELE_DEFAUT } = require('./_modele');
 const UA = 'PrivencyGuideCommune/1.0 (https://app.privency.fr)';
 const DT_BASE = 'https://api.datatourisme.fr/v1';
 const LICENCE_WP = 'CC BY-SA 4.0';
