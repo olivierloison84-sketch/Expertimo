@@ -1,3 +1,4 @@
+const { MODELE_IA } = require('./_modele');
 const ALLOWED_ORIGIN_PREFIXES = [
   'https://app.privency.fr',
   'https://expertimo-phi.vercel.app',
@@ -68,7 +69,7 @@ module.exports = async function handler(req, res) {
 
   try {
     const body = {
-      model: 'claude-sonnet-5-5',
+      model: MODELE_IA,
       max_tokens: 900,
       thinking: { type: 'between_tools' },
       output_config: { effort: 'low' },
