@@ -69,7 +69,8 @@ async function monterEtOuvrir(tables, opts, uid) {
   const ecran = dom.window.AcquereursEcran.monter({
     racine: dom.window.document.getElementById('r'),
     getClient: () => client,
-    getUserId: async () => (uid === undefined ? A : uid)
+    getUserId: async () => (uid === undefined ? A : uid),
+    ouvrirUrl: (opts && opts.ouvrirUrl) || undefined
   });
   await ecran.ouvrir();
   await stable();
@@ -87,19 +88,24 @@ const taper = (dom, d, v) => { const i = d.querySelector('.acq-recherche'); i.va
       contact(A, { prenom: 'Camille', nom: 'Test', email: 'camille.test@example.test', telephone: '06 12 34 56 78', telephone_normalise: '+33612345678' })
     ];
     const ds = [demande(A, cs[0].id, { message: '<svg onload=alert(4)> `' + mal, bien_reference: '<u>r</u>' })];
-    const { d } = await monterEtOuvrir({ acquereurs: cs, demandes: ds });
+    const ouverts = [];
+    const { d } = await monterEtOuvrir({ acquereurs: cs, demandes: ds }, { ouvrirUrl: u => ouverts.push(u) });
     ok(!d.querySelector('img, script, svg, b, i, u'), 'aucun élément injecté dans la liste');
     const premier = [...d.querySelectorAll('.acq-item')].find(b => b.textContent.includes('onerror'));
     ok(!!premier && premier.textContent.includes(mal.slice(0, 5)), 'le contenu hostile est affiché comme texte');
     premier.click(); await stable();
     ok(!d.querySelector('img, script, svg, b, i, u'), 'aucun élément injecté dans le détail');
     ok(d.querySelector('.acq-demande-msg').textContent.includes('<svg onload=alert(4)>'), 'message de la demande affiché comme texte');
-    ok(!d.querySelector('a[href^="tel:"]') && !d.querySelector('a[href^="mailto:"]'), 'pas de lien tel:/mailto: pour des valeurs invalides');
+    ok(!d.querySelector('.acq-lien'), 'pas de bouton tel:/mailto: pour des valeurs invalides');
     ok(![...d.querySelectorAll('a')].some(a => /^javascript:/i.test(a.getAttribute('href'))), 'aucun lien javascript:');
     [...d.querySelectorAll('.acq-item')].find(b => b.textContent.includes('Camille')).click(); await stable();
-    const tel = d.querySelector('a[href^="tel:"]'), mail = d.querySelector('a[href^="mailto:"]');
-    ok(tel && tel.getAttribute('href') === 'tel:+33612345678', 'lien tel: pour un numéro valide');
-    ok(mail && mail.getAttribute('href') === 'mailto:camille.test@example.test', 'lien mailto: pour un e-mail valide');
+    const liens = [...d.querySelectorAll('.acq-lien')];
+    ok(liens.length === 2 && liens.every(b => b.tagName === 'BUTTON' && !b.hasAttribute('href')), 'téléphone et e-mail : boutons sans href');
+    const toutesValeurs = [...d.querySelectorAll('*')].flatMap(e => [...e.attributes].map(a => a.name + '=' + a.value)).join(' ');
+    ok(!/33612345678|0612345678|06 12 34 56 78|camille\.test@example\.test|tel:|mailto:/.test(toutesValeurs), 'aucune coordonnée dans un attribut du DOM');
+    liens[0].click(); liens[1].click();
+    ok(ouverts.join('|') === 'tel:+33612345678|mailto:camille.test@example.test', 'au clic : ouverture de tel: / mailto: depuis une variable');
+    ok(liens[0].textContent === '06 12 34 56 78' && liens[1].textContent === 'camille.test@example.test', 'les coordonnées restent affichées en texte');
   }
 
   // ───── 2. tri ─────
@@ -335,7 +341,7 @@ const taper = (dom, d, v) => { const i = d.querySelector('.acq-recherche'); i.va
     const ligne808 = app.slice(app.indexOf('Signal principal : onAuthStateChange'), app.indexOf('Fallback : getSession()'));
     ok(!/acq|Acquereurs/i.test(ligne808), 'le contrôle de connexion existant n\'est pas modifié');
     ok(!/innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\(|new Function/.test(js), 'module : aucun innerHTML ni équivalent');
-    ok(!/localStorage|sessionStorage|console\.|history\.|location\.|caches|indexedDB|document\.cookie|navigator\.sendBeacon|fetch\(|XMLHttpRequest/.test(js), 'module : ni stockage, ni console, ni URL, ni cache, ni réseau direct');
+    ok((js.match(/location\.href/g) || []).length === 1 && !/localStorage|sessionStorage|console\.|history\.|caches|indexedDB|document\.cookie|navigator\.sendBeacon|fetch\(|XMLHttpRequest/.test(js), 'module : ni stockage, ni console, ni URL, ni cache, ni réseau direct');
     ok(!/cache\.(put|add)|addAll|caches\.open|acquereur/i.test(sw), 'service-worker.js : rien de mis en cache, aucune référence aux contacts');
     ok(!/\.(insert|update|delete|upsert|rpc)\(/.test(js), 'module : lecture seule');
   }
