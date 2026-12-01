@@ -152,8 +152,10 @@ module.exports = async function handler(req, res) {
 
   try {
     const body = {
-      model: 'claude-sonnet-4-5',
-      max_tokens: 6000,
+      model: 'claude-sonnet-5-5',
+      max_tokens: 9000,
+      thinking: { type: 'between_tools' },
+      output_config: { effort: 'low' },
       system: buildSystemPrompt(lang),
       messages: [
         { role: 'user', content: JSON.stringify(payload) }
@@ -177,7 +179,7 @@ module.exports = async function handler(req, res) {
       return res.status(response.status).json({ error: (data.error && data.error.message) || 'Erreur API Anthropic' });
     }
 
-    const rawText = data.content && data.content[0] && data.content[0].text;
+    const rawText = (data.content || []).filter(function(b) { return b && b.type === 'text'; }).map(function(b) { return b.text; }).join('');
     if (!rawText) {
       return res.status(502).json({ error: 'Réponse IA vide ou inattendue' });
     }
