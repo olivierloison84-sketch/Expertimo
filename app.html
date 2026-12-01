@@ -938,6 +938,10 @@ details[open] summary .chevron { transform: rotate(90deg); }
       <span class="step-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg></span>
       <span class="step-label">Mes biens</span>
     </div>
+    <div class="step-tab" id="tab-11" onclick="goToStep(11)">
+      <span class="step-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg></span>
+      <span class="step-label">Mes acquéreurs</span>
+    </div>
   </div>
   <div class="stepper-tools" id="stepper-tools">
     <div class="stepper-tools-title">Outils commerciaux</div>
@@ -2048,6 +2052,46 @@ details[open] summary .chevron { transform: rotate(90deg); }
 </div>
 </div>
 
+<!-- ══════════════════════════════════════════════════════
+     PAGE 11 — MES ACQUÉREURS (consultation seule ; logique et affichage dans /acquereurs-ecran.js)
+══════════════════════════════════════════════════════ -->
+<div class="page" id="page-11" data-clarity-mask="true">
+<style>
+#acq-racine .acq-barre{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+#acq-racine .acq-recherche{flex:1 1 240px;min-width:0;padding:10px 12px;border:1px solid var(--border);border-radius:8px;font:inherit}
+#acq-racine .acq-compteur,#acq-racine .acq-statut,#acq-racine .acq-pied-txt{font-size:13px;color:var(--muted)}
+#acq-racine .acq-statut{margin:8px 0}
+#acq-racine .acq-erreur{display:flex;gap:12px;align-items:center;flex-wrap:wrap;color:#b42318;font-size:14px}
+#acq-racine .acq-badge{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;background:#fef3f2;color:#b42318}
+#acq-racine .acq-liste{display:flex;flex-direction:column;gap:8px}
+#acq-racine .acq-item{display:block;width:100%;text-align:left;background:#fff;border:1px solid var(--border);border-radius:10px;padding:10px 12px;cursor:pointer;font:inherit;color:inherit}
+#acq-racine .acq-item:hover,#acq-racine .acq-item-actif{border-color:var(--accent)}
+#acq-racine .acq-item-haut{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#acq-racine .acq-item-sous{font-size:13px;margin-top:2px;overflow-wrap:anywhere}
+#acq-racine .acq-item-meta{font-size:12px;color:var(--muted);margin-top:2px;overflow-wrap:anywhere}
+#acq-racine .acq-detail{border:1px solid var(--border);border-radius:10px;padding:12px 14px;margin:0 0 4px;background:var(--light)}
+#acq-racine .acq-detail-tete{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#acq-racine .acq-detail-titre{margin:0;font-size:16px;overflow-wrap:anywhere}
+#acq-racine .acq-info{font-size:13px;margin-top:4px;overflow-wrap:anywhere}
+#acq-racine .acq-info-lib{color:var(--muted)}
+#acq-racine .acq-sous-titre{margin:14px 0 6px;font-size:14px}
+#acq-racine .acq-demande{border-top:1px solid var(--border);padding:8px 0}
+#acq-racine .acq-demande-ent{font-size:13px;font-weight:600}
+#acq-racine .acq-demande-msg{font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:240px;overflow:auto;margin-top:4px}
+#acq-racine .acq-vide{font-size:13px;color:var(--muted)}
+#acq-racine .acq-pied{display:flex;gap:12px;align-items:center;margin-top:12px}
+</style>
+<div class="container">
+  <div class="card">
+    <div class="card-header">👥 Mes acquéreurs</div>
+    <div class="card-body">
+      <p style="font-size:13px;color:var(--muted);margin:0 0 12px">Les contacts reçus par mail de vos portails, avec leurs demandes. Consultation seulement.</p>
+      <div id="acq-racine"></div>
+    </div>
+  </div>
+</div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -2419,7 +2463,7 @@ function goToStep(n) {
   document.querySelectorAll('.page').forEach(function(p) { p.classList.remove('active'); });
   document.getElementById('page-' + n).classList.add('active');
   // Update tabs
-  [1,2,3,4,5,6,7,8,9,10].forEach(function(i) {
+  [1,2,3,4,5,6,7,8,9,10,11].forEach(function(i) {
     var tab = document.getElementById('tab-' + i);
     if (!tab) return;
     tab.classList.remove('active', 'done');
@@ -2446,6 +2490,11 @@ function goToStep(n) {
   } else {
     pauseAllVideos();
   }
+  if (n === 11) {
+    ouvrirMesAcquereurs();
+    var t11 = document.getElementById('tab-11');
+    if (t11 && t11.scrollIntoView) { try { t11.scrollIntoView({inline: 'nearest', block: 'nearest'}); } catch (e) {} }
+  }
   if (n === 10) {
     initKitTab();
     var t10 = document.getElementById('tab-10');
@@ -2455,7 +2504,7 @@ function goToStep(n) {
 }
 
 function updateStepperTabs() {
-  [1,2,3,4,5,6,7,8,9,10].forEach(function(i) {
+  [1,2,3,4,5,6,7,8,9,10,11].forEach(function(i) {
     var tab = document.getElementById('tab-' + i);
     if (!tab) return;
     tab.classList.remove('active', 'done');
@@ -8147,6 +8196,40 @@ if ('serviceWorker' in navigator) {
 </html>
 
 
+</script>
+<script src="/acquereurs-ecran.js"></script>
+<script>
+// Écran « Mes acquéreurs » : montage et écoute de session propres à cet écran.
+// L'écoute ne fait aucun appel Supabase : elle vide l'écran de façon synchrone si le compte change.
+var _acqEcran = null;
+function _acqMonter() {
+  if (_acqEcran || !window.AcquereursEcran) return _acqEcran;
+  var racine = document.getElementById('acq-racine');
+  if (!racine) return null;
+  _acqEcran = window.AcquereursEcran.monter({
+    racine: racine,
+    getClient: function () { return window.privencyAuth; },
+    getUserId: async function () {
+      var s = await window.privencyAuth.auth.getSession();
+      var u = s && s.data && s.data.session && s.data.session.user;
+      return u && u.id ? u.id : null;
+    }
+  });
+  return _acqEcran;
+}
+function ouvrirMesAcquereurs() {
+  var e = _acqMonter();
+  if (e) e.ouvrir();
+}
+(function () {
+  var a = window.privencyAuth;
+  if (!a || !a.auth || !a.auth.onAuthStateChange) return;
+  a.auth.onAuthStateChange(function (event, session) {
+    if (!_acqEcran) return;
+    var uid = session && session.user && session.user.id ? session.user.id : null;
+    _acqEcran.surSession(uid);
+  });
+})();
 </script>
 <script src="/aide-flottante.js"></script>
 </body>
