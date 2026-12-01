@@ -68,8 +68,10 @@ module.exports = async function handler(req, res) {
 
   try {
     const body = {
-      model: 'claude-sonnet-4-5',
-      max_tokens: 600,
+      model: 'claude-sonnet-5-5',
+      max_tokens: 900,
+      thinking: { type: 'between_tools' },
+      output_config: { effort: 'low' },
       messages
     };
     if (system) body.system = system;
