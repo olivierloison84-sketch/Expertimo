@@ -156,6 +156,7 @@
     var racine = opts.racine;
     var doc = racine.ownerDocument;
     var etat;
+    var receptionActive = null;   // null = inconnu ; false = aucune adresse de réception active
 
     function neuf() {
       return { phase: 'repos', jeton: etat ? etat.jeton + 1 : 1, uid: null, fiches: [], filtre: '', nb: PAGE_AFFICHAGE, selection: null };
@@ -169,6 +170,19 @@
       return e;
     }
     function vider(n) { while (n.firstChild) n.removeChild(n.firstChild); }
+
+    // Ouverture d'un tel: / mailto: au clic, depuis une variable : la valeur n'est jamais dans un attribut du DOM.
+    function ouvrirUrl(u) {
+      if (typeof opts.ouvrirUrl === 'function') { opts.ouvrirUrl(u); return; }
+      var vue = doc.defaultView;
+      if (vue) vue.location.href = u;
+    }
+    function boutonLien(libelle, url) {
+      var b = el('button', 'acq-lien', libelle);
+      b.type = 'button';
+      b.addEventListener('click', function () { ouvrirUrl(url); });
+      return b;
+    }
 
     // squelette (créé une fois, sans donnée)
     var barre = el('div', 'acq-barre');
@@ -266,7 +280,7 @@
         var p = el('div', 'acq-info');
         p.appendChild(el('span', 'acq-info-lib', 'Téléphone : '));
         var libTel = texte(c.telephone).trim() || tel;
-        if (tel) { var a = el('a', 'acq-lien', libTel); a.setAttribute('href', 'tel:' + tel); p.appendChild(a); }
+        if (tel) p.appendChild(boutonLien(libTel, 'tel:' + tel));
         else p.appendChild(el('span', 'acq-info-val', libTel));
         detail.appendChild(p);
       }
@@ -274,7 +288,7 @@
         var pe = el('div', 'acq-info');
         pe.appendChild(el('span', 'acq-info-lib', 'E-mail : '));
         var mail = emailValide(c.email);
-        if (mail) { var am = el('a', 'acq-lien', mail); am.setAttribute('href', 'mailto:' + mail); pe.appendChild(am); }
+        if (mail) pe.appendChild(boutonLien(mail, 'mailto:' + mail));
         else pe.appendChild(el('span', 'acq-info-val', texte(c.email)));
         detail.appendChild(pe);
       }
@@ -324,7 +338,9 @@
       }
       if (etat.fiches.length === 0) {
         detail.style.display = 'none'; vider(detail);
-        statut.textContent = 'Aucun acquéreur pour le moment. Les contacts reçus par mail apparaîtront ici.';
+        statut.textContent = receptionActive === false
+          ? 'La réception automatique n\'est pas encore activée sur votre compte.'
+          : 'Aucun acquéreur pour le moment. Les contacts reçus par mail apparaîtront ici.';
         return;
       }
       var trouves = filtrer(etat.fiches, etat.filtre);
@@ -353,6 +369,7 @@
 
     function reinitialiser() {
       etat = neuf();       // jeton incrémenté : les réponses en vol sont ignorées
+      receptionActive = null;
       champ.value = '';
       rendre();
     }
@@ -395,9 +412,18 @@
       if (!uid || (etat.uid && etat.uid !== uid)) reinitialiser();
     }
 
+    // Indiqué par le bloc « adresse de réception » : true / false, ou null si inconnu (échec de chargement).
+    function definirReceptionActive(v) {
+      var nv = (v === true || v === false) ? v : null;
+      if (nv === receptionActive) return;
+      receptionActive = nv;
+      rendre();
+    }
+
     rendre();
     return {
       ouvrir: ouvrir,
+      definirReceptionActive: definirReceptionActive,
       reinitialiser: reinitialiser,
       surSession: surSession,
       enMemoire: function () { return etat.fiches.length; }
