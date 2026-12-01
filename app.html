@@ -2055,20 +2055,21 @@ details[open] summary .chevron { transform: rotate(90deg); }
 <!-- ══════════════════════════════════════════════════════
      PAGE 11 — MES ACQUÉREURS (consultation seule ; logique et affichage dans /acquereurs-ecran.js)
 ══════════════════════════════════════════════════════ -->
-<div class="page" id="page-11">
+<div class="page" id="page-11" data-clarity-mask="true">
 <style>
 #acq-racine .acq-barre{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
 #acq-racine .acq-recherche{flex:1 1 240px;min-width:0;padding:10px 12px;border:1px solid var(--border);border-radius:8px;font:inherit}
 #acq-racine .acq-compteur,#acq-racine .acq-statut,#acq-racine .acq-pied-txt{font-size:13px;color:var(--muted)}
 #acq-racine .acq-statut{margin:8px 0}
-#acq-racine .acq-erreur{display:flex;gap:12px;align-items:center;flex-wrap:wrap;color:var(--red);font-size:14px}
+#acq-racine .acq-erreur{display:flex;gap:12px;align-items:center;flex-wrap:wrap;color:#b42318;font-size:14px}
+#acq-racine .acq-badge{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;background:#fef3f2;color:#b42318}
 #acq-racine .acq-liste{display:flex;flex-direction:column;gap:8px}
 #acq-racine .acq-item{display:block;width:100%;text-align:left;background:#fff;border:1px solid var(--border);border-radius:10px;padding:10px 12px;cursor:pointer;font:inherit;color:inherit}
 #acq-racine .acq-item:hover,#acq-racine .acq-item-actif{border-color:var(--accent)}
 #acq-racine .acq-item-haut{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 #acq-racine .acq-item-sous{font-size:13px;margin-top:2px;overflow-wrap:anywhere}
 #acq-racine .acq-item-meta{font-size:12px;color:var(--muted);margin-top:2px;overflow-wrap:anywhere}
-#acq-racine .acq-detail{border:1px solid var(--border);border-radius:10px;padding:12px 14px;margin-bottom:12px;background:var(--light)}
+#acq-racine .acq-detail{border:1px solid var(--border);border-radius:10px;padding:12px 14px;margin:0 0 4px;background:var(--light)}
 #acq-racine .acq-detail-tete{display:flex;justify-content:space-between;align-items:center;gap:8px}
 #acq-racine .acq-detail-titre{margin:0;font-size:16px;overflow-wrap:anywhere}
 #acq-racine .acq-info{font-size:13px;margin-top:4px;overflow-wrap:anywhere}

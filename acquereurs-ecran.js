@@ -38,6 +38,8 @@
     return d;
   }
 
+  function chiffres(s) { return texte(s).replace(/\D/g, ''); }
+
   function ressembleANumero(q) {
     return /^\+?[\d\s.\-()]+$/.test(q) && q.replace(/\D/g, '').length >= 3;
   }
@@ -113,7 +115,8 @@
         derniereDemande: tsDernier || 0,
         ts: tsDernier || horodatage(c.cree_le),
         hay: normTexte(texte(c.prenom) + ' ' + texte(c.nom) + ' ' + texte(c.email)),
-        cleTel: cleTel(c.telephone_normalise || c.telephone)
+        // clés de comparaison : forme normalisée (+33 / 0033 / 06 identiques) et chiffres tels que stockés
+        cleTels: [cleTel(c.telephone_normalise || c.telephone), chiffres(c.telephone), chiffres(c.telephone_normalise)]
       });
     });
     fiches.sort(function (a, b) {
@@ -134,11 +137,16 @@
     var q = texte(requete).trim();
     if (!q) return fiches;
     var mots = normTexte(q).split(' ').filter(Boolean);
-    var tel = ressembleANumero(q) ? cleTel(q) : '';
+    var numero = ressembleANumero(q);
+    var telNorm = numero ? cleTel(q) : '';
+    var telBrut = numero ? chiffres(q) : '';   // « 0142 » doit aussi trouver 06 00 00 01 42
     return fiches.filter(function (f) {
       var textuel = mots.length > 0 && mots.every(function (m) { return f.hay.indexOf(m) !== -1; });
       if (textuel) return true;
-      return tel.length >= 3 && f.cleTel.indexOf(tel) !== -1;
+      if (!numero) return false;
+      return f.cleTels.some(function (k) {
+        return k && ((telNorm.length >= 3 && k.indexOf(telNorm) !== -1) || (telBrut.length >= 3 && k.indexOf(telBrut) !== -1));
+      });
     });
   }
 
@@ -173,11 +181,12 @@
     barre.appendChild(champ); barre.appendChild(compteur);
     var statut = el('div', 'acq-statut');
     statut.setAttribute('role', 'status');
-    var detail = el('div', 'acq-detail');
+    var detail = el('div', 'acq-detail');   // inséré dans la liste, juste sous le contact sélectionné
+    var boutons = Object.create(null);
     var liste = el('div', 'acq-liste');
     var pied = el('div', 'acq-pied');
     vider(racine);
-    [barre, statut, detail, liste, pied].forEach(function (n) { racine.appendChild(n); });
+    [barre, statut, liste, pied].forEach(function (n) { racine.appendChild(n); });
 
     champ.addEventListener('input', function () {
       etat.filtre = champ.value;
@@ -193,6 +202,25 @@
       parent.appendChild(p);
     }
 
+    // Change la sélection en gardant le contact cliqué à la même place à l'écran.
+    function selectionner(id, nouvelle) {
+      var avant = boutons[id] ? boutons[id].getBoundingClientRect().top : null;
+      etat.selection = nouvelle;
+      rendre();
+      var b = boutons[id];
+      if (!b) return;
+      var vue = doc.defaultView;
+      if (avant != null && vue && typeof vue.scrollBy === 'function') {
+        var delta = b.getBoundingClientRect().top - avant;
+        if (delta) vue.scrollBy(0, delta);
+      }
+      if (nouvelle != null) {
+        if (typeof detail.scrollIntoView === 'function') detail.scrollIntoView({ block: 'nearest' });
+      } else {
+        try { b.focus({ preventScroll: true }); } catch (e) { b.focus(); }
+      }
+    }
+
     function rendreContact(f) {
       var c = f.contact;
       var b = el('button', 'acq-item' + (etat.selection === c.id ? ' acq-item-actif' : ''));
@@ -200,7 +228,7 @@
       b.setAttribute('aria-pressed', etat.selection === c.id ? 'true' : 'false');
       var haut = el('div', 'acq-item-haut');
       haut.appendChild(el('strong', 'acq-nom', nomAffiche(c)));
-      if (c.desinscrit_at) haut.appendChild(el('span', 'badge badge-red', 'Désinscrit'));
+      if (c.desinscrit_at) haut.appendChild(el('span', 'acq-badge', 'Désinscrit'));
       b.appendChild(haut);
       var sous = [c.telephone, c.email, c.ville].map(texte).filter(function (x) { return x.trim(); }).join(' · ');
       if (sous) b.appendChild(el('div', 'acq-item-sous', sous));
@@ -211,10 +239,8 @@
                                   : (formatDate(c.cree_le) ? 'Ajouté le ' + formatDate(c.cree_le) : ''));
       var m = meta.filter(Boolean).join(' · ');
       if (m) b.appendChild(el('div', 'acq-item-meta', m));
-      b.addEventListener('click', function () {
-        etat.selection = (etat.selection === c.id) ? null : c.id;
-        rendre();
-      });
+      boutons[c.id] = b;
+      b.addEventListener('click', function () { selectionner(c.id, etat.selection === c.id ? null : c.id); });
       return b;
     }
 
@@ -230,7 +256,7 @@
       tete.appendChild(el('h3', 'acq-detail-titre', nomAffiche(c)));
       var fermer = el('button', 'btn btn-sm acq-fermer', 'Fermer');
       fermer.type = 'button';
-      fermer.addEventListener('click', function () { etat.selection = null; rendre(); });
+      fermer.addEventListener('click', function () { selectionner(c.id, null); });
       tete.appendChild(fermer);
       detail.appendChild(tete);
 
@@ -306,9 +332,16 @@
       compteur.textContent = trouves.length === etat.fiches.length
         ? etat.fiches.length + ' contact' + (etat.fiches.length > 1 ? 's' : '')
         : trouves.length + ' sur ' + etat.fiches.length + ' contacts';
-      rendreDetail();
-      if (trouves.length === 0) { statut.textContent = 'Aucun résultat pour cette recherche.'; return; }
-      aff.forEach(function (f) { liste.appendChild(rendreContact(f)); });
+      if (trouves.length === 0) { vider(detail); statut.textContent = 'Aucun résultat pour cette recherche.'; return; }
+      boutons = Object.create(null);
+      var boutonSel = null;
+      aff.forEach(function (f) {
+        var b = rendreContact(f);
+        liste.appendChild(b);
+        if (f.contact.id === etat.selection) boutonSel = b;
+      });
+      if (boutonSel) { rendreDetail(); liste.insertBefore(detail, boutonSel.nextSibling); }
+      else vider(detail);
       if (trouves.length > aff.length) {
         pied.appendChild(el('div', 'acq-pied-txt', aff.length + ' affichés sur ' + trouves.length));
         var plus = el('button', 'btn btn-sm acq-plus', 'Afficher plus');

@@ -242,6 +242,84 @@ const taper = (dom, d, v) => { const i = d.querySelector('.acq-recherche'); i.va
     ok(e5.enMemoire() === 0 && !/Bruno/.test(dom5.window.document.body.textContent), 'ligne d\'un autre agent écartée côté client (en plus de la RLS)');
   }
 
+  // ───── 6 bis. détail sous le contact cliqué ─────
+  {
+    const cs = [];
+    for (let i = 0; i < 40; i++) cs.push(contact(A, { prenom: 'P' + i, nom: 'N' + i, cree_le: new Date(Date.UTC(2026, 0, 1) + i * 60000).toISOString() }));
+    const ds = cs.map(c => demande(A, c.id, { message: 'msg-' + c.prenom }));
+    const { d } = await monterEtOuvrir({ acquereurs: cs, demandes: ds });
+    const liste = d.querySelector('.acq-liste');
+    const boutons = () => [...liste.querySelectorAll('.acq-item')];
+    const avant = boutons().map(b => b.querySelector('.acq-nom').textContent);
+    const trentieme = boutons()[29];
+    const nom30 = trentieme.querySelector('.acq-nom').textContent;
+    trentieme.click(); await stable();
+    const det = d.querySelector('.acq-detail');
+    ok(det && det.parentNode === liste && boutons()[29].nextElementSibling === det, 'le détail s\'insère juste sous le contact cliqué (30e)');
+    ok(boutons().length === 40 && d.querySelectorAll('.acq-detail').length === 1, 'un seul détail, la liste est complète');
+    boutons()[5].click(); await stable();
+    ok(d.querySelector('.acq-detail').previousElementSibling === boutons()[5] && d.querySelectorAll('.acq-detail').length === 1, 'sélectionner un autre contact déplace le détail sous lui');
+    boutons()[29].click(); await stable();
+    d.querySelector('.acq-fermer').click(); await stable();
+    ok(!d.querySelector('.acq-detail'), 'fermeture : le détail disparaît');
+    ok(boutons().map(b => b.querySelector('.acq-nom').textContent).join() === avant.join(), 'fermeture : la liste garde le même ordre et la même position');
+    ok(d.activeElement === boutons()[29] && boutons()[29].querySelector('.acq-nom').textContent === nom30, 'fermeture : le focus revient sur le contact (position conservée)');
+    boutons()[29].click(); await stable(); boutons()[29].click(); await stable();
+    ok(!d.querySelector('.acq-detail'), 'un second clic sur le contact referme le détail');
+  }
+
+  // ───── 3 bis. recherche : chiffres saisis tels quels ─────
+  {
+    const cs = [
+      contact(A, { prenom: 'Fin', nom: 'Brute', telephone: '0600000142' }),
+      contact(A, { prenom: 'Fin', nom: 'Normalisee', telephone: '06 00 00 02 42', telephone_normalise: '+33600000242' }),
+      contact(A, { prenom: 'Autre', nom: 'Numero', telephone: '07 11 22 33 44', telephone_normalise: '+33711223344' })
+    ];
+    const { dom, d } = await monterEtOuvrir({ acquereurs: cs, demandes: [] });
+    const cherche = async (q) => { taper(dom, d, q); await stable(); return noms(d).join(); };
+    ok(await cherche('0142') === 'Fin Brute', '« 0142 » trouve 0600000142');
+    ok(await cherche('00 01 42') === 'Fin Brute', 'chiffres du milieu avec espaces');
+    ok(await cherche('0242') === 'Fin Normalisee', '« 0242 » trouve le numéro normalisé (chiffres tels que saisis)');
+    ok(await cherche('+33 6 00 00 01 42') === 'Fin Brute', '+33 6… trouve toujours 06…');
+    ok(await cherche('0033 6 00 00 01 42') === 'Fin Brute', '0033 6… trouve toujours 06…');
+    ok(await cherche('06 00 00 01 42') === 'Fin Brute', '06… trouve toujours le même contact');
+    ok(await cherche('07 11') === 'Autre Numero' && await cherche('+33711') === 'Autre Numero', '07… et +337… inchangés');
+  }
+
+  // ───── 6 ter. confidentialité (Clarity) ─────
+  {
+    const dom = nouvelEcran(); const d = dom.window.document;
+    const cs = [contact(A, { prenom: 'Masque', nom: 'Test', email: 'm@example.test', telephone: '0600000001' }), contact(A, { prenom: 'Autre', nom: 'Test' })];
+    const client = fauxClient({ acquereurs: cs, demandes: [demande(A, cs[0].id, { message: 'texte-confidentiel' })] });
+    const ecran = dom.window.AcquereursEcran.monter({ racine: d.getElementById('r'), getClient: () => client, getUserId: async () => A });
+    await ecran.ouvrir(); await stable();
+    d.querySelector('.acq-item').click(); await stable();
+    taper(dom, d, 'Masque'); await stable();
+    const horsRacine = [...d.body.querySelectorAll('*')].filter(e => e.id !== 'r' && !d.getElementById('r').contains(e));
+    ok(horsRacine.length === 0 && d.body.children.length === 1, 'aucun élément de l\'écran créé hors du bloc racine');
+    const pg = app.slice(app.indexOf('<div class="page" id="page-11"'));
+    ok(/^<div class="page" id="page-11" data-clarity-mask="true">/.test(pg), '#page-11 porte data-clarity-mask="true"');
+    const fin = pg.indexOf('<div class="toast"');
+    const bloc = pg.slice(0, fin);
+    ok(bloc.includes('id="acq-racine"') && (bloc.match(/<div/g) || []).length === (bloc.match(/<\/div>/g) || []).length, 'le conteneur de l\'écran est entièrement dans #page-11 (div équilibrés)');
+    ok(!/\.body\b|document\./.test(js.replace(/doc\./g, '')) , 'module : n\'écrit jamais ailleurs que dans sa racine (ni body ni document)');
+    ok(!/clarity/i.test(js) && !/clarity\([^)]*(acq|contact)/i.test(app), 'aucun appel clarity() avec des données de contact');
+    const scriptAcq = app.slice(app.indexOf('Écran « Mes acquéreurs » : montage'), app.indexOf('<script src="/aide-flottante.js">'));
+    ok(!/clarity/i.test(scriptAcq) && !/showToast/.test(js + scriptAcq), 'ni Clarity ni toast (hors bloc masqué) dans le code de l\'écran');
+  }
+
+  // ───── 6 quater. styles propres à la page (design-system.css n'est pas chargé) ─────
+  {
+    ok(!/design-system\.css/.test(app), 'constat : app.html ne charge pas design-system.css');
+    const style = app.slice(app.indexOf('<div class="page" id="page-11"'), app.indexOf('id="acq-racine"'));
+    ok(/\.acq-badge\{[^}]*background:#fef3f2[^}]*color:#b42318/.test(style), 'mention « Désinscrit » stylée dans le bloc de style de la page');
+    ok(/\.acq-erreur\{[^}]*color:#b42318/.test(style) && !/var\(--red\)/.test(style), 'message d\'erreur stylé sans variable non définie');
+    ok(!/badge-red|class="badge|'badge /.test(js), 'module : plus de classe badge / badge-red');
+    const vars = [...new Set((style.match(/var\(--[a-z-]+\)/g) || []))].map(v => v.slice(6, -1));
+    const racineCss = app.slice(0, app.indexOf('</style>'));
+    ok(vars.every(v => new RegExp('--' + v + '\s*:').test(app)), 'toutes les variables CSS utilisées par la page sont définies dans app.html : ' + vars.join(', '));
+  }
+
   // ───── 7. câblage dans app.html, aucune fuite ─────
   {
     ok(/id="tab-11"[^>]*goToStep\(11\)/.test(app) && /Mes acquéreurs/.test(app), 'onglet « Mes acquéreurs » présent');
