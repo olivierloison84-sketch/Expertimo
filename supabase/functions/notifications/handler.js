@@ -2,7 +2,9 @@
 //   mode « alertes » : emails instantanés aux agents (opt-in), appelé toutes les 10 min par pg_cron.
 //   mode « digest »  : point hebdomadaire aux vendeurs (accord attesté par l'agent), appelé chaque lundi.
 //   mode « resume »  : résumé du lundi à l'agent (qui rappeler, qui relancer), opt-in.
+//   mode « sante-mails » : alertes à l'administrateur si le suivi des mails tombe en panne (toutes les 10 min) ; {"test":true} = message de test.
 import { buildAlerte, buildDigest, buildResume, validEmail } from './format.js';
+import { buildSante, buildTest, decider } from './sante.js';
 
 // Comparaison à temps constant du jeton reçu avec la clé service_role de l'environnement (aucune confiance dans un JWT non signé).
 function sameKey(authHeader, key) {
@@ -34,8 +36,36 @@ export async function handle(req, deps) {
   if (!deps.env.RESEND_API_KEY) return json({ error: 'RESEND_API_KEY manquante' }, 500);
   let body = {}; try { body = await req.json(); } catch (e) {}
   const mode = body && body.mode;
-  if (mode !== 'alertes' && mode !== 'digest' && mode !== 'resume') return json({ error: 'mode invalide' }, 400);
+  if (mode !== 'alertes' && mode !== 'digest' && mode !== 'resume' && mode !== 'sante-mails') return json({ error: 'mode invalide' }, 400);
   let sent = 0, failed = 0;
+
+  if (mode === 'sante-mails') {
+    // Destinataire : secret ALERTE_SANTE_DEST saisi par l'administrateur (aucune adresse dans le code).
+    const dest = deps.env.ALERTE_SANTE_DEST;
+    if (!validEmail(dest)) return json({ error: 'ALERTE_SANTE_DEST manquante ou invalide' }, 500);
+    const now = deps.now ? deps.now() : new Date();
+    const envoyer = async (m) => {
+      try { return await resend(deps, { from: 'Privency <noreply@privency.fr>', to: [dest], subject: m.subject, html: m.html }); } catch (e) { return false; }
+    };
+    if (body && body.test === true) {   // vraie alerte de test : ni lecture des contrôles, ni écriture d'état
+      const ok = await envoyer(buildTest(now));
+      return json({ ok, test: true, sent: ok ? 1 : 0 }, ok ? 200 : 502);
+    }
+    const lu = await deps.db.rpc('mail_sante');
+    const etats = await deps.db.rpc('mail_sante_etat_lire');
+    if (lu.error || etats.error) return json({ ok: false, error: 'rpc' }, 500);
+    for (const envoi of decider(lu.data || [], etats.data || [], now)) {
+      const mail = buildSante(envoi, now);
+      if (!mail) { failed++; continue; }
+      if (await envoyer(mail)) {
+        // noté seulement après un envoi réussi : un échec Resend est retenté au passage suivant
+        const panne = envoi.type === 'panne';
+        const m = await deps.db.rpc('mail_sante_marque', { p_cle: envoi.cle, p_en_panne: panne, p_alerte: panne });
+        if (m && m.error) failed++; else sent++;
+      } else failed++;
+    }
+    return json({ ok: true, sent, failed });
+  }
 
   if (mode === 'alertes') {
     const { data, error } = await deps.db.rpc('notif_alertes_dues');
