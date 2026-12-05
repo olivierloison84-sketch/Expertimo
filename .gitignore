@@ -10,3 +10,6 @@ supabase/.temp/
 *.eml
 *.xlsx
 Privency-donnees-privees/
+
+# Site GitHub Pages construit localement (scripts/construire-site-pages.js)
+_site/
