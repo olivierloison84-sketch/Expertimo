@@ -1,0 +1,18 @@
+# Fichiers internes du dépôt : jamais servis par le site (espace.privency.fr).
+# Gardés volontairement : data/ (lu par api/marche-secteur.js), package.json (dépendances des fonctions api).
+*.sql
+*.sh
+*.py
+*.md
+supabase/
+scripts/
+tests/
+.github/
+.claude/
+index_5698.html
+index_8bf.html
+index_avant_cc.html
+index_best.html
+index_e13.html
+index_en.html
+landing-ancienne.html

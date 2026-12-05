@@ -1,5 +1,12 @@
 # Expertimo / Privency — règles du dépôt
 
+## Branches : une tâche = une branche depuis main
+
+- Chaque tâche se fait sur une branche créée depuis `main` à jour (`git fetch origin main` puis
+  `git switch -c <type>/<sujet> origin/main`), jamais sur `dev` (obsolète) ni directement sur `main`.
+- Fusion dans `main` seulement après test (`npm test`, en signalant les échecs qui existaient déjà)
+  et avec l'accord de l'utilisateur : tout push et tout merge lui sont soumis.
+
 ## Fiches acheteur : toute fiche en ligne doit être inscrite
 
 Le dossier `fiches/` est publié tel quel sur espace.privency.fr. « Mes stats » et « Modifier » ne
