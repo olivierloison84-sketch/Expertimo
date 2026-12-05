@@ -4,10 +4,13 @@
 # Prérequis, une seule fois : Settings > Pages > Build and deployment > Source = « GitHub Actions ».
 # Le domaine personnalisé est un réglage du dépôt (Settings > Pages > Custom domain) : le fichier CNAME
 # est ignoré dans ce mode ; il reste publié pour mémoire et pour le retour arrière.
+#
+# EN PAUSE : Actions GitHub bloquées par un problème de paiement ; Pages publie en « Deploy from a branch ».
+# Lancement manuel uniquement. Pour réactiver, remettre sous « on: » :
+#   push:
+#     branches: [main]
 name: Publier espace.privency.fr (Pages)
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read

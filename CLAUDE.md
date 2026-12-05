@@ -7,6 +7,15 @@
 - Fusion dans `main` seulement après test (`npm test`, en signalant les échecs qui existaient déjà)
   et avec l'accord de l'utilisateur : tout push et tout merge lui sont soumis.
 
+## Publication d'espace.privency.fr (GitHub Pages)
+
+Publication filtrée en pause, Actions GitHub bloquées par un problème de paiement. Réactiver le déclenchement push
+quand le compte est débloqué.
+
+- Aujourd'hui : Pages publie en « Deploy from a branch » (`main`, racine), donc tout le dépôt est public sur le site.
+- Le workflow `.github/workflows/pages.yml` (site filtré par `scripts/construire-site-pages.js`) ne se lance qu'à la main.
+- Pour réactiver : remettre `push: branches: [main]` dans le workflow, puis Settings → Pages → Source = « GitHub Actions ».
+
 ## Fiches acheteur : toute fiche en ligne doit être inscrite
 
 Le dossier `fiches/` est publié tel quel sur espace.privency.fr. « Mes stats » et « Modifier » ne
