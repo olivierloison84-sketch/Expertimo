@@ -1,0 +1,38 @@
+# Publie espace.privency.fr (GitHub Pages) avec uniquement les fichiers publics.
+# Liste d'exclusion : .vercelignore + EXCLUS_PAGES dans scripts/construire-site-pages.js.
+# La construction échoue (et rien n'est déployé) si une fiche, app.html, _ds/… manquerait.
+# Prérequis, une seule fois : Settings > Pages > Build and deployment > Source = « GitHub Actions ».
+# Le domaine personnalisé est un réglage du dépôt (Settings > Pages > Custom domain) : le fichier CNAME
+# est ignoré dans ce mode ; il reste publié pour mémoire et pour le retour arrière.
+name: Publier espace.privency.fr (Pages)
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+# Publications rapprochées (fiche FR puis EN) : la plus récente gagne, aucun déploiement n'est coupé en cours.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  construire:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: node scripts/construire-site-pages.js _site
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: _site }
+  deployer:
+    needs: construire
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploiement.outputs.page_url }}
+    steps:
+      - id: deploiement
+        uses: actions/deploy-pages@v4
