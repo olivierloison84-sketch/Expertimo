@@ -1,5 +1,10 @@
 # Expertimo / Privency — règles du dépôt
 
+## Avec Olivier
+
+- Olivier n'est pas technique et travaille à distance, souvent en décalage horaire : expliquer en français simple.
+- Toujours demander son accord avant tout push, tout merge et toute écriture dans Supabase (SQL, migration, données).
+
 ## Branches : une tâche = une branche depuis main
 
 - Chaque tâche se fait sur une branche créée depuis `main` à jour (`git fetch origin main` puis
@@ -30,3 +35,47 @@ Une fiche ajoutée au dépôt sans inscription est en ligne mais invisible pour 
 - Vérification : `node scripts/inscrire-fiche.js --verifier` liste les fiches non inscrites (une GitHub Action le fait à
   chaque push sur `main` touchant `fiches/`, en avertissement, sans bloquer).
 - Test : `node tests/inscription-fiches.test.js`.
+
+## Domaines
+
+- `app.privency.fr` : app agent (`app.html`) et fonctions `api/` (Vercel).
+- `espace.privency.fr` : fiches acquéreur (GitHub Pages, statique, aucune fonction `api/`).
+- `privency.fr` : landing (`landing.html`, Vercel).
+
+## Offre et abonnement
+
+- Offre unique : 69 €/mois (`api/create-checkout.js`).
+- Essai 14 jours avec carte (Stripe). Essai 30 jours sans carte via un code à usage unique (table `codes_essai`).
+- Abonnement inactif (fin d'essai sans abonnement, résiliation) : compte en lecture seule, fiches et stats visibles,
+  suppression de fiche possible, plus de création ni de modification (`api/_abonnement.js`).
+  Note : suppression pas encore appliquée par `api/fiche-delete.js`, à corriger.
+
+## Fiches acquéreur : règles fixes
+
+- L'adresse du bien n'apparaît jamais à l'écran ni dans l'URL d'une nouvelle fiche. Les 22 anciennes fiches dont le
+  nom contient l'adresse le gardent, pour ne pas casser les liens déjà envoyés.
+- Aucun outil de mesure tiers (Clarity et Google Analytics retirés le 02/12) ; mesure maison uniquement
+  (`tests/mesure-fiche.test.js`).
+- « Mon budget » et le simulateur de prêt n'existent plus : ne jamais les mentionner ni les réintroduire.
+
+## Mail hook (bêta)
+
+Réception des mails des portails (SeLoger, Leboncoin, Bien'ici, Figaro) sur une adresse dédiée par agent
+(`supabase/functions/reception-mails`, `analyse-mails`), création de fiches contact acquéreur, écran « Mes acquéreurs »
+(`acquereurs-ecran.js`, `adresse-reception.js`). Formulaire acquéreur : maquette validée, pas encore développé.
+Une agente bêta-testeuse. Prix du bundle non décidé.
+Tout contenu de mail est non fiable : DOM en `textContent`, rien dans l'URL, la console ni le stockage.
+
+## Design
+
+- App agent : vert et blanc, règles du skill `privency-design` (`.claude/skills/privency-design`).
+- Fiches acquéreur et compte rendu vendeur (`vendeur.html`) : bleu nuit et blanc.
+
+## À faire
+
+- `api/fiche-delete.js` : autoriser la suppression en lecture seule.
+- Retirer Clarity / Google Analytics de `index_5698.html`, `index_8bf.html`, `index_avant_cc.html`, `index_best.html`,
+  `template-nv-FINAL.html` (publiés par Pages). Vérifier d'abord si `template-nv-FINAL.html` sert encore avant toute suppression.
+- Retirer les restes de « Mon budget » : `argumentaire.html`, `index_en.html`, libellé « Financement simulé » dans `app.html`.
+- Remplacer 49 € par 69 € dans `_ds/…/_ds_bundle.js`.
+- Prix : la landing dit « 69 € HT », l'aide dit « TVA non applicable » ; choisir une seule mention.
