@@ -150,5 +150,14 @@ ok(!!(await sess('plafond061')), 'une heure plus tard : de nouveau accepté');
 
 ok(/cron\.schedule\('purge-fiche-sessions', '55 3 \* \* \*', \$\$delete from public\.fiche_sessions where started_at < now\(\) - interval '12 months'\$\$\)/.test(hb), 'purge à 12 mois programmée chaque nuit');
 
+// ───── Retour arrière ─────
+const ra = rd('supabase-retour-arriere-report-heartbeat.sql').replace(/^select cron\.unschedule.*$/m, '');
+await db.exec(ra); await db.exec(ra);   // rejouable
+await beat('apresretour1', '/fiches/inconnue-FINAL.html', 14400);
+ok((await sess('apresretour1'))?.duree_sec === 14400, 'retour arrière : ancien heartbeat rétabli (fiche inconnue acceptée, 4 h acceptées)');
+ok((await q(`select to_regclass('public.notif_parametres') t`))[0].t === null, 'retour arrière : table notif_parametres retirée');
+await vider(); await doc('Après', 5);
+d = await due(); ok(d.length === 1 && d[0].client_nom === 'Après', 'retour arrière : ancienne notif_alertes_dues fonctionnelle');
+
 if (bad) { console.log(bad + ' échec(s)'); process.exit(1); }
 console.log('Tous les tests passent.');
