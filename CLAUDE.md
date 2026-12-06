@@ -44,7 +44,8 @@ Une fiche ajoutée au dépôt sans inscription est en ligne mais invisible pour 
 
 ## Offre et abonnement
 
-- Offre unique : 69 €/mois (`api/create-checkout.js`).
+- Offre unique : 69 €/mois (`api/create-checkout.js`). Franchise de TVA : jamais « HT » ni « TTC » ; à côté du prix,
+  « TVA non applicable, art. 293 B du CGI ».
 - Essai 14 jours avec carte (Stripe). Essai 30 jours sans carte via un code à usage unique (table `codes_essai`).
 - Abonnement inactif (fin d'essai sans abonnement, résiliation) : compte en lecture seule, fiches et stats visibles,
   suppression de fiche possible, plus de création ni de modification (`api/_abonnement.js`).
@@ -76,6 +77,7 @@ Tout contenu de mail est non fiable : DOM en `textContent`, rien dans l'URL, la 
 - `api/fiche-delete.js` : autoriser la suppression en lecture seule.
 - Retirer Clarity / Google Analytics de `index_5698.html`, `index_8bf.html`, `index_avant_cc.html`, `index_best.html`,
   `template-nv-FINAL.html` (publiés par Pages). Vérifier d'abord si `template-nv-FINAL.html` sert encore avant toute suppression.
-- Retirer les restes de « Mon budget » : `argumentaire.html`, `index_en.html`, libellé « Financement simulé » dans `app.html`.
-- Remplacer 49 € par 69 € dans `_ds/…/_ds_bundle.js`.
-- Prix : la landing dit « 69 € HT », l'aide dit « TVA non applicable » ; choisir une seule mention.
+- Retirer les restes de « Mon budget » : `argumentaire.html`, `index_en.html`, libellé « Financement simulé » dans `app.html`,
+  « simulateurs » dans la FAQ de `_ds/…/_ds_bundle.js`.
+- Supprimer `landing-ancienne.html` (doublon de `landing.html`), après vérification qu'aucune page n'y pointe, avec une
+  redirection vers la landing si possible.

@@ -5855,7 +5855,7 @@ window.PRIVENCY_AGENT = {
   },
   subscription: {
     status: 'active',
-    price: '49 € HT / mois',
+    price: '69 €/mois (TVA non applicable, art. 293 B du CGI)',
     renews: '12/10/2026',
     trialDaysLeft: 0
   },
@@ -5965,7 +5965,7 @@ function LandingBottom({
     padding: '0 24px'
   };
   const [open, setOpen] = React.useState(0);
-  const faq = [['Faut-il des compétences techniques pour utiliser Privency ?', "Non. Vous remplissez un formulaire après la visite — prix, surface, DPE, points forts. Privency construit l'espace acheteur et récupère seul les données de marché."], ["Le prix de 49 € HT/mois inclut-il tout ?", "Oui : espaces acheteurs illimités, comparables DVF, diagnostics expliqués, carte du quartier, simulateurs, suivi des consultations et programme fondateurs."], ['Mes données et celles de mes acheteurs sont-elles sécurisées ?', "Hébergement sécurisé, conformité RGPD. Les données de consultation ne servent qu'à vous : elles ne sont ni revendues ni partagées."], ['Puis-je résilier à tout moment ?', "Oui, sans préavis ni pénalité. Vos fiches publiées restent accessibles à vos acheteurs pendant 30 jours après la résiliation."], ["Pourquoi la carte bancaire est-elle demandée pour l'essai gratuit ?", "Pour éviter les comptes jetables et garder l'outil réservé aux professionnels. Aucun prélèvement n'a lieu avant le 15ᵉ jour, et l'essai s'arrête d'un clic."]];
+  const faq = [['Faut-il des compétences techniques pour utiliser Privency ?', "Non. Vous remplissez un formulaire après la visite — prix, surface, DPE, points forts. Privency construit l'espace acheteur et récupère seul les données de marché."], ["Le prix de 69 €/mois (TVA non applicable, art. 293 B du CGI) inclut-il tout ?", "Oui : espaces acheteurs illimités, comparables DVF, diagnostics expliqués, carte du quartier, simulateurs, suivi des consultations et programme fondateurs."], ['Mes données et celles de mes acheteurs sont-elles sécurisées ?', "Hébergement sécurisé, conformité RGPD. Les données de consultation ne servent qu'à vous : elles ne sont ni revendues ni partagées."], ['Puis-je résilier à tout moment ?', "Oui, sans préavis ni pénalité. Vos fiches publiées restent accessibles à vos acheteurs pendant 30 jours après la résiliation."], ["Pourquoi la carte bancaire est-elle demandée pour l'essai gratuit ?", "Pour éviter les comptes jetables et garder l'outil réservé aux professionnels. Aucun prélèvement n'a lieu avant le 15ᵉ jour, et l'essai s'arrête d'un clic."]];
   return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("section", {
     style: {
       background: 'var(--grey-50)',
