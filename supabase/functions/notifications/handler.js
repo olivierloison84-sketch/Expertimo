@@ -3,8 +3,10 @@
 //   mode « digest »  : point hebdomadaire aux vendeurs (accord attesté par l'agent), appelé chaque lundi.
 //   mode « resume »  : résumé du lundi à l'agent (qui rappeler, qui relancer), opt-in.
 //   mode « sante-mails » : alertes à l'administrateur si le suivi des mails tombe en panne (toutes les 10 min) ; {"test":true} = message de test.
+//   mode « nouveaux-acquereurs » : alerte à l'agent quand un mail de portail arrive (toutes les 5 min) ; {"essai_agent":"<id>"} = un seul agent.
 import { buildAlerte, buildDigest, buildResume, validEmail } from './format.js';
 import { buildSante, buildTest, decider } from './sante.js';
+import { passageAcquereurs } from './acquereurs.js';
 
 // Comparaison à temps constant du jeton reçu avec la clé service_role de l'environnement (aucune confiance dans un JWT non signé).
 function sameKey(authHeader, key) {
@@ -36,7 +38,8 @@ export async function handle(req, deps) {
   if (!deps.env.RESEND_API_KEY) return json({ error: 'RESEND_API_KEY manquante' }, 500);
   let body = {}; try { body = await req.json(); } catch (e) {}
   const mode = body && body.mode;
-  if (mode !== 'alertes' && mode !== 'digest' && mode !== 'resume' && mode !== 'sante-mails') return json({ error: 'mode invalide' }, 400);
+  if (mode !== 'alertes' && mode !== 'digest' && mode !== 'resume' && mode !== 'sante-mails' && mode !== 'nouveaux-acquereurs') return json({ error: 'mode invalide' }, 400);
+  if (mode === 'nouveaux-acquereurs') { const r = await passageAcquereurs(deps, body); return json(r.data, r.status); }
   let sent = 0, failed = 0;
 
   if (mode === 'sante-mails') {
