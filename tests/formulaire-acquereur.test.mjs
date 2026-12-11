@@ -139,6 +139,9 @@ assert(essai.corps.url.startsWith('https://essai-abc.vercel.app/formulaire.html#
 assert.strictEqual((await depuis('https://pirate.example.test', 'app.privency.fr')).code, 403);
 assert.strictEqual((await depuis('https://pirate.vercel.app', 'app.privency.fr')).code, 403);
 ok('aperçu Vercel : le lien pointe sur l\'aperçu ; un autre site est refusé');
+const page = fs.readFileSync(path.join(ici, '..', 'formulaire-page.js'), 'utf8');
+assert(/credentials: 'same-origin'/.test(page) && !/credentials: 'omit'/.test(page));
+ok('aperçu Vercel : la page envoie son cookie à son propre site, sinon l\'aperçu refuse l\'appel');
 
 // ── ouverture
 const o1 = await form({ action: 'ouvrir', jeton: jetonDe(l1) });
