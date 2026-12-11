@@ -148,7 +148,8 @@ const contact = (agent, o) => Object.assign({ id: uuid(), agent_user_id: agent, 
     const txt = texteDe(s.d);
     ok(/a-agent2@in\.example\.test/.test(txt) && /b-agent1@in\.example\.test/.test(txt) && !/vieille|autre@/.test(txt), 'toutes les adresses actives de l\'agent, et seulement elles');
     ok(/Dernier mail reçu le 05\/03\/2026/.test(txt), '« Dernier mail reçu le … » : le plus récent de l\'agent seulement');
-    ok(s.client.journal.every(j => j.eqs.agent_user_id === A), 'toutes les requêtes filtrent sur agent_user_id');
+    // formulaires_acquereur n'a pas de colonne agent : la base filtre par ses règles d'accès.
+    ok(s.client.journal.every(j => j.table === 'formulaires_acquereur' || j.eqs.agent_user_id === A), 'toutes les requêtes filtrent sur agent_user_id');
     const jAdr = s.client.journal.find(j => j.table === 'mail_adresses');
     ok(jAdr.eqs.actif === true && jAdr.cols === 'adresse, actif', 'mail_adresses : actif = true, colonnes minimales');
     ok(s.client.journal.filter(j => j.table === 'mail_bruts').every(j => !/corps_html|message_brut|\*/.test(j.cols)), 'corps_html et message_brut ne sont jamais demandés');

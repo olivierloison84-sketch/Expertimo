@@ -1,11 +1,11 @@
-/* Écran « Mes acquéreurs » (consultation seule).
+/* Écran « Mes acquéreurs » : consultation des contacts, lien du formulaire et réponses reçues.
  *
  * Tout le contenu vient de mails : il est NON FIABLE. Le DOM est construit uniquement avec
  * createElement / textContent (jamais de HTML assemblé à partir d'une donnée). Aucune donnée de
  * contact n'est écrite dans l'URL, la console, le stockage du navigateur ni un cache.
  *
  * Utilisation (app.html) :
- *   var ecran = AcquereursEcran.monter({ racine, getClient, getUserId });
+ *   var ecran = AcquereursEcran.monter({ racine, getClient, getUserId, creerLien });
  *   ecran.ouvrir();            // à chaque ouverture de l'onglet
  *   ecran.surSession(userId);  // à chaque changement de session (null = déconnecté)
  */
@@ -97,8 +97,14 @@
     throw new Error('chargement');
   }
 
-  // Fiches de travail : contact + clés de recherche + date de dernière activité.
-  function preparer(contacts, demandes, uid) {
+  // Fiches de travail : contact + clés de recherche + date de dernière activité + dernier formulaire rempli.
+  function preparer(contacts, demandes, uid, formulaires) {
+    var reponsesPar = Object.create(null);
+    (formulaires || []).forEach(function (x) {
+      if (!x || !x.acquereur_id || !x.rempli_at || !x.reponses) return;
+      var deja = reponsesPar[x.acquereur_id];
+      if (!deja || horodatage(x.rempli_at) > horodatage(deja.rempli_at)) reponsesPar[x.acquereur_id] = x;
+    });
     var parContact = Object.create(null);
     demandes.forEach(function (d) {
       if (!d || d.agent_user_id !== uid || !d.acquereur_id) return;
@@ -112,6 +118,7 @@
       fiches.push({
         contact: c,
         demandes: dems,
+        formulaire: reponsesPar[c.id] || null,
         derniereDemande: tsDernier || 0,
         ts: tsDernier || horodatage(c.cree_le),
         hay: normTexte(texte(c.prenom) + ' ' + texte(c.nom) + ' ' + texte(c.email)),
@@ -124,6 +131,11 @@
       return texte(a.contact.id) < texte(b.contact.id) ? -1 : 1;
     });
     return fiches;
+  }
+
+  function estimationDemandee(formulaire) {
+    var Q = root.FormulaireQuestions;
+    return !!(Q && formulaire && Q.demandeEstimation(formulaire.reponses));
   }
 
   function comparerDemandes(a, b) {
@@ -243,6 +255,9 @@
       var haut = el('div', 'acq-item-haut');
       haut.appendChild(el('strong', 'acq-nom', nomAffiche(c)));
       if (c.desinscrit_at) haut.appendChild(el('span', 'acq-badge', 'Désinscrit'));
+      if (f.formulaire) {
+        haut.appendChild(el('span', 'acq-badge acq-badge-ok', estimationDemandee(f.formulaire) ? 'Demande une estimation' : 'Formulaire rempli'));
+      }
       b.appendChild(haut);
       var sous = [c.telephone, c.email, c.ville].map(texte).filter(function (x) { return x.trim(); }).join(' · ');
       if (sous) b.appendChild(el('div', 'acq-item-sous', sous));
@@ -297,6 +312,9 @@
       ligneInfo(detail, 'Bien', c.bien_reference);
       ligneInfo(detail, 'Ajouté le', formatDate(c.cree_le));
       ligneInfo(detail, 'Désinscrit le', formatDate(c.desinscrit_at));
+      if (!c.desinscrit_at) ligneInfo(detail, 'Accepte vos e-mails depuis le', formatDate(c.consentement_at));
+
+      rendreFormulaire(f);
 
       detail.appendChild(el('h4', 'acq-sous-titre', 'Demandes (' + f.demandes.length + ')'));
       if (f.demandes.length === 0) {
@@ -310,6 +328,60 @@
         if (texte(d.message).trim()) bloc.appendChild(el('div', 'acq-demande-msg', texte(d.message)));
         detail.appendChild(bloc);
       });
+    }
+
+    // Réponses au formulaire (texte écrit par une personne extérieure : textContent uniquement) et lien à envoyer.
+    function rendreFormulaire(f) {
+      var c = f.contact, Q = root.FormulaireQuestions, rempli = f.formulaire;
+      detail.appendChild(el('h4', 'acq-sous-titre', 'Formulaire'));
+      if (rempli && Q) {
+        detail.appendChild(el('div', 'acq-form-date', 'Rempli le ' + formatDate(rempli.rempli_at)
+          + (estimationDemandee(rempli) ? ' · demande une estimation' : '')));
+        Q.resumer(rempli.reponses).forEach(function (section) {
+          var bloc = el('div', 'acq-demande');
+          bloc.appendChild(el('div', 'acq-demande-ent', section.titre));
+          section.lignes.forEach(function (l) { ligneInfo(bloc, l[0], l[1]); });
+          detail.appendChild(bloc);
+        });
+      }
+      if (typeof opts.creerLien !== 'function') return;
+      if (c.desinscrit_at || c.statut === 'desinscrit') {
+        detail.appendChild(el('div', 'acq-vide', 'Cette personne ne souhaite plus être contactée : pas de lien à envoyer.'));
+        return;
+      }
+      var zone = el('div', 'acq-form-lien');
+      var bouton = el('button', 'btn btn-sm acq-copier', rempli ? 'Copier un nouveau lien' : 'Copier le lien du formulaire');
+      bouton.type = 'button';
+      var message = el('div', 'acq-form-msg');
+      message.setAttribute('role', 'status');
+      bouton.addEventListener('click', function () {
+        var jeton = etat.jeton;
+        bouton.disabled = true;
+        message.textContent = 'Préparation du lien…';
+        Promise.resolve().then(function () { return opts.creerLien(c.id); }).then(function (r) {
+          if (jeton !== etat.jeton) return;
+          return copier(r.url).then(function (copie) {
+            bouton.disabled = false;
+            message.textContent = (copie ? 'Lien copié.' : 'Sélectionnez le lien ci-dessous pour le copier.')
+              + (formatDate(r.expire_le) ? ' Valable jusqu\'au ' + formatDate(r.expire_le) + '.' : '');
+            var ancien = zone.querySelector('.acq-form-url');
+            if (ancien) zone.removeChild(ancien);
+            zone.appendChild(el('div', 'acq-form-url', r.url));
+          });
+        }).catch(function (e) {
+          bouton.disabled = false;
+          message.textContent = (e && e.message) || 'Le lien n\'a pas pu être créé.';
+        });
+      });
+      zone.appendChild(bouton);
+      zone.appendChild(message);
+      detail.appendChild(zone);
+    }
+
+    function copier(t) {
+      var presse = doc.defaultView && doc.defaultView.navigator && doc.defaultView.navigator.clipboard;
+      if (!presse) return Promise.resolve(false);
+      return presse.writeText(t).then(function () { return true; }, function () { return false; });
     }
 
     function rendre() {
@@ -387,17 +459,24 @@
         var res = await Promise.all([
           chargerTout(function (a, b) {
             return client.from('acquereurs')
-              .select('id, agent_user_id, prenom, nom, telephone, telephone_normalise, email, ville, source_portail, bien_reference, cree_le, desinscrit_at')
+              .select('id, agent_user_id, prenom, nom, telephone, telephone_normalise, email, ville, source_portail, bien_reference, cree_le, statut, consentement_at, desinscrit_at')
               .eq('agent_user_id', uid).order('id').range(a, b);
           }),
           chargerTout(function (a, b) {
             return client.from('demandes')
               .select('id, agent_user_id, acquereur_id, date_demande, portail, bien_reference, message')
               .eq('agent_user_id', uid).order('id').range(a, b);
-          })
+          }),
+          // Les règles d'accès de la base ne renvoient que les formulaires de ses propres contacts.
+          // Un échec ici ne doit pas masquer la liste des acquéreurs.
+          chargerTout(function (a, b) {
+            return client.from('formulaires_acquereur')
+              .select('id, acquereur_id, reponses, rempli_at')
+              .order('id').range(a, b);
+          }).catch(function () { return []; })
         ]);
         if (jeton !== etat.jeton) return;
-        etat.fiches = preparer(res[0], res[1], uid);
+        etat.fiches = preparer(res[0], res[1], uid, res[2]);
         etat.phase = 'pret';
       } catch (e) {
         if (jeton !== etat.jeton) return;

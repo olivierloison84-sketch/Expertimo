@@ -2096,6 +2096,11 @@ details[open] summary .chevron { transform: rotate(90deg); }
 #acq-reception .acq-zone-copie{position:absolute;left:-9999px;top:0;width:1px;height:1px;opacity:0}
 #acq-racine .acq-lien{background:none;border:0;padding:0;font:inherit;color:var(--accent);text-decoration:underline;cursor:pointer;overflow-wrap:anywhere;text-align:left}
 #acq-racine .acq-vide{font-size:13px;color:var(--muted)}
+#acq-racine .acq-badge-ok{background:#ecfdf3;color:#067647}
+#acq-racine .acq-form-date{font-size:13px;color:var(--muted);margin-bottom:4px}
+#acq-racine .acq-form-lien{margin-top:8px}
+#acq-racine .acq-form-msg{font-size:13px;color:var(--muted);margin-top:6px}
+#acq-racine .acq-form-url{font-size:12px;background:#fff;border:1px solid var(--border);border-radius:6px;padding:6px 8px;margin-top:6px;overflow-wrap:anywhere;user-select:all}
 #acq-racine .acq-pied{display:flex;gap:12px;align-items:center;margin-top:12px}
 </style>
 <div class="container">
@@ -8215,6 +8220,7 @@ if ('serviceWorker' in navigator) {
 
 
 </script>
+<script src="/formulaire-questions.js"></script>
 <script src="/acquereurs-ecran.js"></script>
 <script src="/adresse-reception.js"></script>
 <script>
@@ -8232,9 +8238,23 @@ function _acqMonter() {
       var s = await window.privencyAuth.auth.getSession();
       var u = s && s.data && s.data.session && s.data.session.user;
       return u && u.id ? u.id : null;
-    }
+    },
+    creerLien: _acqCreerLien
   });
   return _acqEcran;
+}
+// Lien du formulaire acquéreur : créé par le serveur (le lien encore valable est réutilisé).
+async function _acqCreerLien(acquereurId) {
+  var s = await window.privencyAuth.auth.getSession();
+  var jwt = s && s.data && s.data.session && s.data.session.access_token;
+  var r = await fetch('/api/formulaire-lien', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + (jwt || '') },
+    body: JSON.stringify({ acquereur_id: acquereurId })
+  });
+  var j = await r.json().catch(function () { return {}; });
+  if (!r.ok || !j.url) throw new Error(j.error || 'Le lien n\'a pas pu être créé.');
+  return j;
 }
 var _acqReception = null;
 function _acqMonterReception() {
