@@ -242,7 +242,8 @@
   function appeler(corps) {
     return window.fetch('/api/formulaire', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps),
-      cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer'
+      // same-origin : un aperçu Vercel protégé exige son cookie, sinon il refuse l'appel.
+      cache: 'no-store', credentials: 'same-origin', referrerPolicy: 'no-referrer'
     }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, corps: j }; });
     });
