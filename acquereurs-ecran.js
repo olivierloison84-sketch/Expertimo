@@ -5,7 +5,7 @@
  * contact n'est écrite dans l'URL, la console, le stockage du navigateur ni un cache.
  *
  * Utilisation (app.html) :
- *   var ecran = AcquereursEcran.monter({ racine, getClient, getUserId, creerLien });
+ *   var ecran = AcquereursEcran.monter({ racine, getClient, getUserId, creerLien, getAgent });
  *   ecran.ouvrir();            // à chaque ouverture de l'onglet
  *   ecran.surSession(userId);  // à chaque changement de session (null = déconnecté)
  */
@@ -98,7 +98,15 @@
   }
 
   // Fiches de travail : contact + clés de recherche + date de dernière activité + dernier formulaire rempli.
-  function preparer(contacts, demandes, uid, formulaires) {
+  function preparer(contacts, demandes, uid, formulaires, suivi) {
+    var envoisPar = Object.create(null);
+    (suivi || []).forEach(function (s) {
+      if (!s || s.agent_user_id !== uid || !s.acquereur_id) return;
+      (envoisPar[s.acquereur_id] = envoisPar[s.acquereur_id] || []).push(s);
+    });
+    Object.keys(envoisPar).forEach(function (k) {
+      envoisPar[k].sort(function (a, b) { return horodatage(b.envoye_le) - horodatage(a.envoye_le); });
+    });
     var reponsesPar = Object.create(null);
     (formulaires || []).forEach(function (x) {
       if (!x || !x.acquereur_id || !x.rempli_at || !x.reponses) return;
@@ -119,6 +127,7 @@
         contact: c,
         demandes: dems,
         formulaire: reponsesPar[c.id] || null,
+        envois: envoisPar[c.id] || [],
         derniereDemande: tsDernier || 0,
         ts: tsDernier || horodatage(c.cree_le),
         hay: normTexte(texte(c.prenom) + ' ' + texte(c.nom) + ' ' + texte(c.email)),
@@ -171,7 +180,7 @@
     var receptionActive = null;   // null = inconnu ; false = aucune adresse de réception active
 
     function neuf() {
-      return { phase: 'repos', jeton: etat ? etat.jeton + 1 : 1, uid: null, fiches: [], filtre: '', nb: PAGE_AFFICHAGE, selection: null };
+      return { phase: 'repos', jeton: etat ? etat.jeton + 1 : 1, uid: null, fiches: [], filtre: '', nb: PAGE_AFFICHAGE, selection: null, panneau: null };
     }
     etat = neuf();
 
@@ -232,6 +241,7 @@
     function selectionner(id, nouvelle) {
       var avant = boutons[id] ? boutons[id].getBoundingClientRect().top : null;
       etat.selection = nouvelle;
+      etat.panneau = null;
       rendre();
       var b = boutons[id];
       if (!b) return;
@@ -299,14 +309,15 @@
         else p.appendChild(el('span', 'acq-info-val', libTel));
         detail.appendChild(p);
       }
+      var mail = emailValide(c.email);
       if (texte(c.email).trim()) {
         var pe = el('div', 'acq-info');
         pe.appendChild(el('span', 'acq-info-lib', 'E-mail : '));
-        var mail = emailValide(c.email);
         if (mail) pe.appendChild(boutonLien(mail, 'mailto:' + mail));
         else pe.appendChild(el('span', 'acq-info-val', texte(c.email)));
         detail.appendChild(pe);
       }
+      rendreContacter(f, mail || null, tel);
       ligneInfo(detail, 'Ville', c.ville);
       ligneInfo(detail, 'Source', c.source_portail ? libellePortail(c.source_portail) : '');
       ligneInfo(detail, 'Bien', c.bien_reference);
@@ -314,6 +325,7 @@
       ligneInfo(detail, 'Désinscrit le', formatDate(c.desinscrit_at));
       if (!c.desinscrit_at) ligneInfo(detail, 'Accepte vos e-mails depuis le', formatDate(c.consentement_at));
 
+      rendreSuivi(f);
       rendreFormulaire(f);
 
       detail.appendChild(el('h4', 'acq-sous-titre', 'Demandes (' + f.demandes.length + ')'));
@@ -326,6 +338,69 @@
           .filter(Boolean).join(' · ');
         bloc.appendChild(el('div', 'acq-demande-ent', ent || 'Demande'));
         if (texte(d.message).trim()) bloc.appendChild(el('div', 'acq-demande-msg', texte(d.message)));
+        detail.appendChild(bloc);
+      });
+    }
+
+    // Bouton « Contacter », à côté des coordonnées. Le panneau est gardé tant que la fiche reste ouverte, pour ne pas
+    // perdre la question en cours quand la liste est redessinée.
+    function rendreContacter(f, mail, tel) {
+      var c = f.contact;
+      if (!root.ContacterAcquereur || typeof opts.getAgent !== 'function' || typeof opts.creerLien !== 'function') return;
+      if (!etat.panneau || etat.panneau.id !== c.id) {
+        var d = f.demandes[0] || {};
+        etat.panneau = { id: c.id, noeud: root.ContacterAcquereur.creer({
+          doc: doc, contact: c, email: mail, tel: tel,
+          demande: { portail: d.portail || c.source_portail, reference: d.bien_reference || c.bien_reference },
+          dernierEnvoi: f.envois[0] || null,
+          creerLien: opts.creerLien, getAgent: opts.getAgent, ouvrirUrl: ouvrirUrl, ouvrirGmail: ouvrirGmail,
+          formatDate: formatDate,
+          noter: function (ligne) { return noterEnvoi(f, ligne); },
+          fermerFiche: function () { return fermerFiche(f); }
+        }) };
+      }
+      detail.appendChild(etat.panneau.noeud);
+    }
+
+    function ouvrirGmail(u) {
+      if (typeof opts.ouvrirGmail === 'function') return opts.ouvrirGmail(u);
+      var vue = doc.defaultView;
+      var fenetre = vue && vue.open(u, '_blank');
+      if (!fenetre) return false;
+      try { fenetre.opener = null; } catch (e) { /* sans effet */ }
+      return true;
+    }
+
+    // Les deux seules écritures sont faites par contacter-acquereur.js ; cet écran ne fait que se mettre à jour.
+    async function noterEnvoi(f, ligne) {
+      var envoi = await root.ContacterAcquereur.noterEnvoi(opts.getClient(), etat.uid, f.contact, ligne);
+      f.envois.unshift(envoi);
+      rendre();
+      return envoi;
+    }
+
+    async function fermerFiche(f) {
+      await root.ContacterAcquereur.fermerFiche(opts.getClient(), etat.uid, f.contact);
+      etat.panneau = null;
+      rendre();
+    }
+
+    function rendreSuivi(f) {
+      if (!f.envois.length) return;
+      detail.appendChild(el('h4', 'acq-sous-titre', 'Vos envois (' + f.envois.length + ')'));
+      var NOMS = { A: 'Mail « visite »', B: 'Mail « votre projet »', C: 'Mail « j\'ai essayé de vous joindre »', relance: 'Relance' };
+      f.envois.forEach(function (s) {
+        var bloc = el('div', 'acq-demande');
+        bloc.appendChild(el('div', 'acq-demande-ent', [formatDate(s.envoye_le), NOMS[s.type_mail] || 'Mail'].join(' · ')));
+        var infos = [];
+        if (s.joint_au_telephone === true) infos.push('Joint au téléphone');
+        if (s.joint_au_telephone === false) infos.push('Pas joint au téléphone');
+        if (s.visite_fixee === true) {
+          infos.push('Visite fixée' + (s.visite_date ? ' le ' + formatDate(s.visite_date + 'T12:00:00Z') : '')
+            + (s.visite_heure ? ' à ' + texte(s.visite_heure).slice(0, 5) : ''));
+        }
+        if (s.visite_fixee === false) infos.push('Pas de visite fixée');
+        if (infos.length) bloc.appendChild(el('div', 'acq-item-meta', infos.join(' · ')));
         detail.appendChild(bloc);
       });
     }
@@ -448,7 +523,7 @@
 
     async function ouvrir() {
       var jeton = ++etat.jeton;
-      etat.phase = 'chargement'; etat.fiches = []; etat.selection = null; etat.nb = PAGE_AFFICHAGE;
+      etat.phase = 'chargement'; etat.fiches = []; etat.selection = null; etat.panneau = null; etat.nb = PAGE_AFFICHAGE;
       rendre();
       try {
         var uid = await opts.getUserId();
@@ -473,10 +548,15 @@
             return client.from('formulaires_acquereur')
               .select('id, acquereur_id, reponses, rempli_at')
               .order('id').range(a, b);
+          }).catch(function () { return []; }),
+          chargerTout(function (a, b) {
+            return client.from('suivi_contacts')
+              .select('id, agent_user_id, acquereur_id, type_mail, joint_au_telephone, visite_fixee, visite_date, visite_heure, envoye_le')
+              .eq('agent_user_id', uid).order('id').range(a, b);
           }).catch(function () { return []; })
         ]);
         if (jeton !== etat.jeton) return;
-        etat.fiches = preparer(res[0], res[1], uid, res[2]);
+        etat.fiches = preparer(res[0], res[1], uid, res[2], res[3]);
         etat.phase = 'pret';
       } catch (e) {
         if (jeton !== etat.jeton) return;
