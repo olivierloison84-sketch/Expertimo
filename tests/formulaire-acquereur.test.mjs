@@ -270,10 +270,24 @@ const parTel = await acquereur({ email: 'nouvelle@example.test', tel: '+33 6 99 
 assert(parTel.desinscrit_at);
 const parAgent = await enAgent(A, () => un(`insert into public.acquereurs (agent_user_id, nom, telephone) values ($1, 'Saisie', '0699887766') returning *`, [A]));
 assert(parAgent.statut === 'desinscrit');
-const chezB = await acquereur({ agent: B, email: 'STOP@example.test', tel: null });
-assert(chezB.desinscrit_at);
 assert.strictEqual((await lien(retour.id)).code, 409);
-ok('fiche recréée ou importée (même e-mail ou même numéro) : elle reste désinscrite');
+ok('chez le même agent, fiche recréée ou importée (même e-mail ou même numéro) : elle reste désinscrite');
+
+// ── le « stop » dit à l'agent A ne concerne pas l'agent B
+const chezB = await acquereur({ agent: B, email: 'stop@example.test', tel: '06 99 88 77 66' });
+assert(chezB.statut === 'nouveau' && chezB.desinscrit_at === null, 'B n\'est pas bloqué');
+const lb = await lien(chezB.id, 'jwt-b');
+assert.strictEqual(lb.code, 200, JSON.stringify(lb.corps));
+assert((await form({ action: 'ouvrir', jeton: jetonDe(lb) })).corps.consentement, 'la case est proposée');
+assert.strictEqual((await envoyer(jetonDe(lb), reponses(chezB), true)).code, 200);
+assert((await fiche(chezB.id)).consentement_at, 'B peut recevoir un consentement');
+assert.strictEqual((await lien(retour.id)).code, 409, 'A reste bloqué');
+ok('chez un autre agent : fiche active, lien et consentement possibles');
+await enAgent(B, () => db.query(`update public.acquereurs set statut = 'desinscrit' where id = $1`, [chezB.id]));
+await db.query('delete from public.acquereurs where id = $1', [chezB.id]);
+assert((await acquereur({ agent: B, email: 'stop@example.test', tel: null })).desinscrit_at);
+assert.strictEqual((await un('select count(*)::int as c from public.suppressions where agent_origine_id = $1', [B])).c, 2, 'ses propres empreintes, distinctes de celles de A');
+ok('si la personne dit aussi stop à B, B est bloqué à son tour, même après suppression de la fiche');
 // l'import des mails continue de fonctionner pour une personne désinscrite
 const mail = (await un(`insert into public.mail_bruts (agent_user_id, message_id, expediteur, sujet, corps_texte, statut) values ($1, 'mid-x', 'p@example.test', 's', 'c', 'a_parser') returning id`, [A])).id;
 const traite = await enService(() => un(`select public.traiter_mail_lot2($1, $2, 'parse', null, 'seloger', null, 80, null, $3::jsonb, $4::jsonb, null) as r`,
