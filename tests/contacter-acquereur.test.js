@@ -134,6 +134,27 @@ const mailDe = u => { const p = new URL(u).searchParams; return { a: p.get('to')
     await s.cliquer('Oui, envoyé');
     ok(s.ecritures[0].valeurs.type_mail === 'C' && s.ecritures[0].valeurs.joint_au_telephone === false && s.ecritures[0].valeurs.visite_fixee === null, 'noté : pas joint');
   }
+  // ───── copier le mail, quand la messagerie ne s'ouvre pas ─────
+  {
+    const s = await ouvrir(contact());
+    const copies = [];
+    Object.defineProperty(s.dom.window.navigator, 'clipboard', { value: { writeText: async t => { copies.push(t); } } });
+    for (const b of ['Contacter', 'Non', 'Copier le mail']) await s.cliquer(b);
+    ok(copies.length === 1 && copies[0].startsWith('À : camille@example.test\nObjet : J’ai essayé de vous joindre\n\nBonjour Camille,\n') && copies[0].includes(LIEN),
+      'copie : adresse, objet et texte');
+    ok(/Mail copié/.test(s.texte()) && /Mail envoyé \?/.test(s.texte()) && s.gmail.length === 0 && s.urls.length === 0 && s.ecritures.length === 0,
+      'copie : rien ne s\'ouvre, rien n\'est noté avant la réponse');
+    await s.cliquer('Oui, envoyé');
+    ok(s.ecritures[0].valeurs.type_mail === 'C', 'après copie, l\'envoi peut être noté');
+  }
+  {
+    const s = await ouvrir(contact());   // jsdom n'a pas de presse-papiers : la copie échoue
+    for (const b of ['Contacter', 'Non', 'Copier le mail']) await s.cliquer(b);
+    const bloc = s.zone().querySelector('textarea');
+    ok(bloc && bloc.value.startsWith('À : camille@example.test\nObjet : ') && bloc.value.includes(LIEN) && /n’a pas marché/.test(s.texte()),
+      'copie refusée : le texte s\'affiche pour être copié à la main');
+    ok(![...s.d.querySelectorAll('*')].some(e => [...e.attributes].some(a => a.value.includes('camille@'))), 'toujours aucune coordonnée dans les attributs');
+  }
   // ───── date facultative, informations manquantes, contenu piégé ─────
   {
     const s = await ouvrir(contact());

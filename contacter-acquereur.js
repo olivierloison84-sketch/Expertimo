@@ -76,6 +76,11 @@
       + '?subject=' + encodeURIComponent(mail.objet) + '&body=' + encodeURIComponent(mail.corps.replace(/\n/g, '\r\n'));
   }
 
+  // Le mail entier, à coller à la main quand la messagerie ne s'ouvre pas.
+  function texteACopier(dest, mail) {
+    return 'À : ' + dest + '\nObjet : ' + mail.objet + '\n\n' + mail.corps;
+  }
+
   // Raison pour laquelle on ne peut pas contacter, ou null.
   function empechement(contact, emailValide) {
     if (contact.desinscrit_at || contact.statut === 'desinscrit') return 'Cette personne ne souhaite plus être contactée.';
@@ -245,18 +250,35 @@
     }
 
     function pret(type, mail) {
-      afficher(question('Le mail « ' + mail.objet + ' » est prêt.'), note('Il s’ouvre dans votre messagerie : relisez-le, puis envoyez-le.'), rangee(
+      afficher(question('Le mail « ' + mail.objet + ' » est prêt.'), note('Ouvrez-le dans votre messagerie, relisez-le, puis envoyez-le. Si elle ne s’ouvre pas, copiez-le.'), rangee(
         bouton('Ouvrir dans Gmail', function () {
           if (o.ouvrirGmail(adresseGmail(o.email, mail)) === false) o.ouvrirUrl(adresseMailto(o.email, mail));
           confirmerEnvoi(type, mail);
         }, true),
         bouton('Autre messagerie', function () { o.ouvrirUrl(adresseMailto(o.email, mail)); confirmerEnvoi(type, mail); }),
+        bouton('Copier le mail', function () { copier(type, mail); }),
         annuler()
       ));
     }
 
-    function confirmerEnvoi(type, mail) {
-      afficher(question('Mail envoyé ?'), rangee(
+    // Copie dans le presse-papiers ; si le navigateur refuse, le texte s'affiche pour être copié à la main.
+    function copier(type, mail) {
+      var texte = texteACopier(o.email, mail), etape = zone.firstChild;
+      Promise.resolve().then(function () { return doc.defaultView.navigator.clipboard.writeText(texte); }).then(function () {
+        if (zone.firstChild !== etape) return;
+        confirmerEnvoi(type, mail, note('Mail copié (adresse, objet et texte) : collez-le dans votre messagerie.'));
+      }).catch(function () {
+        if (zone.firstChild !== etape) return;
+        var bloc = el('textarea', 'acq-copie');
+        bloc.readOnly = true; bloc.rows = 10; bloc.value = texte;
+        bloc.setAttribute('aria-label', 'Mail à copier');
+        confirmerEnvoi(type, mail, note('La copie automatique n’a pas marché : sélectionnez le texte ci-dessous et copiez-le.'), bloc);
+        bloc.select();
+      });
+    }
+
+    function confirmerEnvoi(type, mail, info, bloc) {
+      afficher(info, bloc, question('Mail envoyé ?'), rangee(
         bouton('Oui, envoyé', function () { enregistrer(type, mail); }, true),
         bouton('Rouvrir le mail', function () { pret(type, mail); }),
         bouton('Non', accueil)
