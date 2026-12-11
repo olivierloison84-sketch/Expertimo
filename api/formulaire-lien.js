@@ -5,7 +5,7 @@ const { verifierAbonnementActif } = require('./_abonnement');
 
 const ALLOWED_ORIGIN_PREFIXES = ['https://app.privency.fr', 'https://expertimo-phi.vercel.app', 'http://localhost'];
 const SUPABASE_URL = 'https://hhqcumnatnslfjpsrmgb.supabase.co';
-const PAGE = 'https://app.privency.fr/formulaire.html';
+const PRODUCTION = 'https://app.privency.fr';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 let deps = {
@@ -17,7 +17,9 @@ let deps = {
 
 module.exports = async function handler(req, res) {
   const origin = req.headers.origin || req.headers.referer || '';
-  if (!ALLOWED_ORIGIN_PREFIXES.some(function (p) { return origin.indexOf(p) === 0; })) return res.status(403).json({ error: 'Origin not allowed' });
+  // Un aperçu Vercel (essai avant mise en ligne) appelle sa propre adresse : le lien pointe alors sur cet aperçu.
+  const apercu = /\.vercel\.app$/.test(req.headers.host || '') && req.headers.origin === 'https://' + req.headers.host;
+  if (!apercu && !ALLOWED_ORIGIN_PREFIXES.some(function (p) { return origin.indexOf(p) === 0; })) return res.status(403).json({ error: 'Origin not allowed' });
   res.setHeader('Access-Control-Allow-Origin', req.headers.origin || '');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
@@ -49,7 +51,7 @@ module.exports = async function handler(req, res) {
     const l = Array.isArray(r.data) ? r.data[0] : r.data;
     if (l && l.resultat === 'desinscrit') return res.status(409).json({ error: 'Cette personne ne souhaite plus être contactée.', code: 'desinscrit' });
     if (!l || l.resultat !== 'ok') return res.status(404).json({ error: 'Contact introuvable' });
-    return res.status(200).json({ url: PAGE + '#' + l.jeton, expire_le: l.expire_le });
+    return res.status(200).json({ url: (apercu ? req.headers.origin : PRODUCTION) + '/formulaire.html#' + l.jeton, expire_le: l.expire_le });
   } catch (err) {
     console.error('[api/formulaire-lien] erreur', err && err.name);
     return res.status(500).json({ error: 'Le lien n\'a pas pu être créé.' });

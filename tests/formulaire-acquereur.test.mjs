@@ -133,6 +133,12 @@ abonnement = 'inactive';
 assert.strictEqual((await lien(un1.id)).code, 403);
 abonnement = 'active';
 ok('un autre agent, une session fausse ou un abonnement inactif n\'obtiennent pas de lien');
+const depuis = (origin, host) => appel(apiLien, { acquereur_id: un1.id }, { origin, host, authorization: 'Bearer jwt-a' });
+const essai = await depuis('https://essai-abc.vercel.app', 'essai-abc.vercel.app');
+assert(essai.corps.url.startsWith('https://essai-abc.vercel.app/formulaire.html#'));
+assert.strictEqual((await depuis('https://pirate.example.test', 'app.privency.fr')).code, 403);
+assert.strictEqual((await depuis('https://pirate.vercel.app', 'app.privency.fr')).code, 403);
+ok('aperçu Vercel : le lien pointe sur l\'aperçu ; un autre site est refusé');
 
 // ── ouverture
 const o1 = await form({ action: 'ouvrir', jeton: jetonDe(l1) });
