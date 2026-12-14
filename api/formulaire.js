@@ -72,16 +72,35 @@ async function agentPublic(a, avecPhoto) {
 
 const ECHECS = { introuvable: 404, expire: 410, deja_rempli: 409 };
 
+// Case non cochée : un accord donné auparavant reste inscrit sur la fiche. L'e-mail doit le dire, pas « Non ».
+// d.accordLe : date de cet accord ; null : aucun ; d.accordInconnu : la fiche n'a pas pu être relue.
+function ligneAccord(d) {
+  const fixe = {
+    enregistre: 'Oui', refuse_desinscrit: 'Non (contact désinscrit)',
+    autre_adresse: 'Oui, mais pour une autre adresse que celle de la fiche'
+  }[d.consentement];
+  if (fixe) return fixe;
+  if (d.accordInconnu) return 'Case non cochée cette fois';
+  const t = Date.parse(d.accordLe || '');
+  if (isNaN(t)) return 'Non';
+  return 'Case non cochée cette fois (accord déjà donné le ' + new Date(t).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Paris' }) + ')';
+}
+
+async function lireAccord(base, d) {
+  try {
+    const r = await base.from('acquereurs').select('consentement_at, desinscrit_at').eq('id', d.acquereur_id).eq('agent_user_id', d.agent_user_id).maybeSingle();
+    if (r.error || !r.data) return { accordInconnu: true };
+    return { accordLe: r.data.desinscrit_at ? null : r.data.consentement_at };
+  } catch (e) { return { accordInconnu: true }; }
+}
+
 function mailAgent(d) {
   const nom = court((d.prenom || '') + ' ' + (d.nom || ''), 120) || 'Un acquéreur';
   const estimation = Q.demandeEstimation(d.reponses);
   const sujet = estimation ? nom + ' demande une estimation' : nom + ' a rempli votre formulaire';
   const ligne = (l, v, style) => v ? '<tr><td style="padding:4px 12px 4px 0;color:#666;vertical-align:top">' + esc(l) + '</td><td style="padding:4px 0;font-weight:600' + (style || '') + '">' + esc(v) + '</td></tr>' : '';
   const r = d.reponses;
-  const accord = {
-    enregistre: 'Oui', non_demande: 'Non', refuse_desinscrit: 'Non (contact désinscrit)',
-    autre_adresse: 'Oui, mais pour une autre adresse que celle de la fiche'
-  }[d.consentement] || 'Non';
+  const accord = ligneAccord(d);
   const html = '<div style="font-family:Arial,sans-serif;font-size:14px;color:#1f2937;max-width:520px">'
     + '<h2 style="margin:0 0 12px;font-size:18px">' + esc(sujet) + '</h2>'
     + '<table style="border-collapse:collapse;margin-bottom:16px">'
@@ -101,7 +120,7 @@ async function prevenirAgent(base, d) {
   const u = await base.auth.admin.getUserById(d.agent_user_id);
   const dest = u && u.data && u.data.user && u.data.user.email;
   if (!dest) { console.error('[api/formulaire] alerte agent : adresse introuvable'); return; }
-  const m = mailAgent(d);
+  const m = mailAgent(d.consentement === 'non_demande' ? Object.assign({}, d, await lireAccord(base, d)) : d);
   const r = await deps.fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + cle },

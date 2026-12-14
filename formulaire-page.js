@@ -89,6 +89,10 @@
     } else p.appendChild(doc.createTextNode(', en contactant ' + nomAgent(a)));
     p.appendChild(doc.createTextNode('. Vous pouvez aussi saisir la CNIL (cnil.fr).'));
     f.appendChild(p);
+    // Nouvel onglet : les réponses en cours ne sont pas perdues (la page ne garde rien).
+    var pc = el('p'), pol = el('a', null, 'Politique de confidentialité');
+    pol.href = '/politique-confidentialite.html'; pol.target = '_blank'; pol.rel = 'noopener noreferrer';
+    pc.appendChild(pol); f.appendChild(pc);
     return f;
   }
 

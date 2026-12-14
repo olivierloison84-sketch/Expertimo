@@ -114,6 +114,10 @@ const PROD = 'https://app.privency.fr/app.html#acquereurs';
   s = await ouvrir(AUTRE, true);
   ok(s.titre() === null && !/Secretdautrui/.test(s.d.body.innerHTML), 'même si la base renvoyait trop de lignes, la fiche d\'autrui n\'est pas affichée');
 
+  // le formulaire renvoie vers la politique de confidentialité, dans un nouvel onglet, sans transmettre son adresse
+  const page = lire('formulaire-page.js');
+  ok(page.includes("pol.href = '/politique-confidentialite.html'; pol.target = '_blank'; pol.rel = 'noopener noreferrer';"), 'formulaire : lien vers la politique de confidentialité');
+
   console.log(echecs ? echecs + ' échec(s)' : 'Tout passe.');
   process.exit(echecs ? 1 : 0);
 })().catch(e => { console.error('ERREUR', e); process.exit(1); });
