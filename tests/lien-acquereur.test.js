@@ -125,7 +125,7 @@ const PROD = 'https://app.privency.fr/app.html#acquereurs';
   ok(debutSection > 0 && section.length > 500, 'politique : partie « formulaire » présente, à l\'adresse visée par le lien');
   const serveur = lire('api/formulaire.js');
   ok(/limite\('ip:' \+ ip, 40\)/.test(serveur) && /TTL = 10 \* 60 \* 1000/.test(serveur) && section.includes('40 demandes au plus par période de 10 minutes'), 'politique : la limite par adresse IP est celle du code');
-  ok(section.includes('[ADRESSE DE CONTACT PRIVENCY]') ? !/@/.test(section) : /@/.test(section), 'politique : un emplacement ou une adresse de contact, pas les deux');
+  ok(section.split('contact@privency.fr').length === 3 && !section.includes('[ADRESSE'), 'politique : adresse de contact Privency pour l\'effacement et les droits');
   ok(!section.includes('olivier.loison'), 'politique : pas l\'adresse personnelle dans la partie formulaire');
 
   console.log(echecs ? echecs + ' échec(s)' : 'Tout passe.');
