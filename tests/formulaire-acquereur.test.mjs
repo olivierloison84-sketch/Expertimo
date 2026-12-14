@@ -248,6 +248,9 @@ const com = await nouveau();
 assert.strictEqual((await envoyer(com.jeton, reponses(com.a, { commentaire: '<script>alert(1)</script>\n<a href="x">clic</a>' }))).code, 200);
 assert(envois[0].html.includes('Son commentaire') && envois[0].html.includes('&lt;script&gt;alert(1)&lt;/script&gt;\n&lt;a href=&quot;x&quot;&gt;'), envois[0].html);
 assert(!envois[0].html.includes('<script') && !envois[0].html.includes('<a href="x"'));
+// le lien de l'e-mail ouvre la fiche de CET acquéreur, sur le site en ligne, sans donnée personnelle
+assert.deepStrictEqual([...envois[0].html.matchAll(/href="([^"]*)"/g)].map(m => m[1]), ['https://app.privency.fr/app.html#acquereurs/' + com.a.id]);
+ok('e-mail d\'alerte : un seul lien, vers la fiche de cet acquéreur sur app.privency.fr');
 ok('paires exclusives refusées, 29 caractéristiques, DPE facultatif, commentaire en texte brut');
 
 // ── envoi sans consentement, non propriétaire

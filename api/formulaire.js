@@ -6,7 +6,16 @@
 const Q = require('../formulaire-questions.js');
 
 const SUPABASE_URL = 'https://hhqcumnatnslfjpsrmgb.supabase.co';
-const APP_URL = 'https://app.privency.fr/app.html';
+const APP_PRODUCTION = 'https://app.privency.fr/app.html';
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// Lien de l'e-mail : toujours app.privency.fr, sauf sur un aperçu Vercel (essai avant mise en ligne). L'adresse de
+// l'aperçu vient des variables posées par Vercel, jamais de la requête. « #… » ne contient qu'un identifiant technique.
+function lienApp(acquereurId) {
+  const hote = String(process.env.VERCEL_BRANCH_URL || process.env.VERCEL_URL || '');
+  const apercu = process.env.VERCEL_ENV === 'preview' && /^[a-z0-9-]+\.vercel\.app$/.test(hote);
+  return (apercu ? 'https://' + hote + '/app.html' : APP_PRODUCTION) + '#acquereurs' + (UUID.test(acquereurId || '') ? '/' + acquereurId : '');
+}
 const JETON = /^[0-9a-f]{48,96}$/;
 const TAILLE_MAX = 40000;          // corps de la requête
 const REPONSES_MAX = 15000;        // réponses nettoyées (la base refuse au-delà de 20 000)
@@ -81,8 +90,8 @@ function mailAgent(d) {
     + ligne('Accepte vos e-mails', accord)
     + ligne('Son commentaire', r.commentaire, ';white-space:pre-wrap;word-break:break-word')
     + '</table>'
-    + '<p><a href="' + APP_URL + '" style="display:inline-block;background:#0C8A5F;color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;font-weight:600">Voir ses réponses dans Privency</a></p>'
-    + '<p style="color:#6b7280;font-size:12px">Onglet « Mes acquéreurs », puis sa fiche.</p></div>';
+    + '<p><a href="' + lienApp(d.acquereur_id) + '" style="display:inline-block;background:#0C8A5F;color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;font-weight:600">Voir ses réponses dans Privency</a></p>'
+    + '<p style="color:#6b7280;font-size:12px">Ce bouton ouvre sa fiche, dans l’onglet « Mes acquéreurs ».</p></div>';
   return { sujet: sujet, html: html };
 }
 
@@ -169,4 +178,4 @@ module.exports = async function handler(req, res) {
   }
 };
 // Réservé aux tests.
-module.exports.__test = { setDeps: function (d) { deps = Object.assign({}, deps, d); HITS.clear(); }, mailAgent: mailAgent, photoAgent: photoAgent };
+module.exports.__test = { setDeps: function (d) { deps = Object.assign({}, deps, d); HITS.clear(); }, mailAgent: mailAgent, photoAgent: photoAgent, lienApp: lienApp };

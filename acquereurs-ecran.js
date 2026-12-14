@@ -174,6 +174,7 @@
       return { phase: 'repos', jeton: etat ? etat.jeton + 1 : 1, uid: null, fiches: [], filtre: '', nb: PAGE_AFFICHAGE, selection: null };
     }
     etat = neuf();
+    var cible = null;   // fiche demandée par un lien : ouverte au prochain chargement réussi
 
     function el(tag, classe, txt) {
       var e = doc.createElement(tag);
@@ -443,6 +444,7 @@
       etat = neuf();       // jeton incrémenté : les réponses en vol sont ignorées
       receptionActive = null;
       champ.value = '';
+      cible = null;
       rendre();
     }
 
@@ -478,6 +480,16 @@
         if (jeton !== etat.jeton) return;
         etat.fiches = preparer(res[0], res[1], uid, res[2]);
         etat.phase = 'pret';
+        // Fiche demandée par un lien : cherchée UNIQUEMENT parmi les contacts de ce compte. Inconnue ici : la liste seule.
+        var viseur = cible; cible = null;
+        for (var k = 0; viseur && k < etat.fiches.length; k++) {
+          if (etat.fiches[k].contact.id !== viseur) continue;
+          etat.selection = viseur; etat.filtre = champ.value = '';
+          etat.nb = Math.max(etat.nb, k + 1);
+          rendre();
+          if (boutons[viseur] && typeof boutons[viseur].scrollIntoView === 'function') boutons[viseur].scrollIntoView({ block: 'start' });
+          return;
+        }
       } catch (e) {
         if (jeton !== etat.jeton) return;
         etat.fiches = [];
@@ -502,6 +514,7 @@
     rendre();
     return {
       ouvrir: ouvrir,
+      viser: function (id) { cible = id; },
       definirReceptionActive: definirReceptionActive,
       reinitialiser: reinitialiser,
       surSession: surSession,
