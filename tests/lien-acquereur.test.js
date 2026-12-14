@@ -116,7 +116,17 @@ const PROD = 'https://app.privency.fr/app.html#acquereurs';
 
   // le formulaire renvoie vers la politique de confidentialité, dans un nouvel onglet, sans transmettre son adresse
   const page = lire('formulaire-page.js');
-  ok(page.includes("pol.href = '/politique-confidentialite.html'; pol.target = '_blank'; pol.rel = 'noopener noreferrer';"), 'formulaire : lien vers la politique de confidentialité');
+  ok(page.includes("pol.href = '/politique-confidentialite.html#formulaire'; pol.target = '_blank'; pol.rel = 'noopener noreferrer';"), 'formulaire : lien vers la politique de confidentialité');
+
+  // le texte de la politique ne doit pas s'écarter de ce que fait le code
+  const politique = lire('politique-confidentialite.html');
+  const debutSection = politique.indexOf('<h2 id="formulaire">');
+  const section = politique.slice(debutSection, politique.indexOf('<h2>Modification de la politique</h2>'));
+  ok(debutSection > 0 && section.length > 500, 'politique : partie « formulaire » présente, à l\'adresse visée par le lien');
+  const serveur = lire('api/formulaire.js');
+  ok(/limite\('ip:' \+ ip, 40\)/.test(serveur) && /TTL = 10 \* 60 \* 1000/.test(serveur) && section.includes('40 demandes au plus par période de 10 minutes'), 'politique : la limite par adresse IP est celle du code');
+  ok(section.includes('[ADRESSE DE CONTACT PRIVENCY]') ? !/@/.test(section) : /@/.test(section), 'politique : un emplacement ou une adresse de contact, pas les deux');
+  ok(!section.includes('olivier.loison'), 'politique : pas l\'adresse personnelle dans la partie formulaire');
 
   console.log(echecs ? echecs + ' échec(s)' : 'Tout passe.');
   process.exit(echecs ? 1 : 0);
