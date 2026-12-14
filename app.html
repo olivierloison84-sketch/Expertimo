@@ -8329,6 +8329,14 @@ function ouvrirMesAcquereurs() {
 <script>
 // Lien reçu par e-mail : ouvre « Mes acquéreurs » (la lecture n'aboutit qu'avec la session du compte).
 if (window._lienDirect) goToStep(11);
+// Application déjà ouverte dans l'onglet : seul « #… » change, la page n'est pas rechargée.
+window.addEventListener('hashchange', function () {
+  var lien = /^#acquereurs(?:\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}))?$/.exec(window.location.hash);
+  if (!lien) return;
+  history.replaceState(null, '', window.location.pathname + window.location.search);
+  window._lienDirect = { id: lien[1] || null };
+  goToStep(11);
+});
 </script>
 <script src="/aide-flottante.js"></script>
 </body>
