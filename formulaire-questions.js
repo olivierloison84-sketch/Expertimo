@@ -19,6 +19,7 @@
   // si    : la question n'est posée (et sa réponse gardée) que si la fonction renvoie vrai
   // autre : l'option qui ouvre un champ libre, enregistré sous « <id>_autre »
   // court : libellé affiché sur la fiche de l'agent
+  // exclusifs : paires de choix qui ne peuvent pas être cochés ensemble
   var ETAPES = [
     { id: 'contact', titre: 'Vos coordonnées', sous: 'Pour pouvoir vous répondre.', questions: [
       { id: 'prenom', type: 'text', court: 'Prénom', label: 'Prénom', max: 100, remplir: 'given-name' },
@@ -57,17 +58,22 @@
       { id: 'bien_surface', type: 'single', court: 'Surface', label: 'Surface habitable', options: ['Moins de 30 m²', '30 à 49 m²', '50 à 69 m²', '70 à 89 m²', '90 à 119 m²', '120 à 159 m²', '160 m² et plus', 'Je ne sais pas'] },
       { id: 'bien_pieces', type: 'single', court: 'Pièces', label: 'Nombre de pièces', options: ['1', '2', '3', '4', '5', '6 et plus'] },
       { id: 'bien_chambres', type: 'single', court: 'Chambres', label: 'Nombre de chambres', options: ['0', '1', '2', '3', '4', '5 et plus'] },
+      { id: 'bien_dpe', type: 'single', court: 'DPE', label: 'Classe énergie (DPE)', options: ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'Je ne sais pas'] },
       { id: 'bien_atouts', type: 'multi', court: 'Caractéristiques', label: 'Caractéristiques techniques', aide: 'Cochez tout ce qui s’applique.',
-        options: ['Ascenseur', 'Dernier étage', 'Rez-de-jardin', 'Cave', 'Grenier ou combles', 'Sous-sol', 'Garage', 'Place de parking', 'Dépendance', 'Piscine',
+        options: ['Ascenseur', 'Rez-de-jardin', 'Cave', 'Grenier ou combles', 'Sous-sol', 'Garage', 'Place de parking', 'Dépendance', 'Piscine',
           'Cuisine équipée', 'Cuisine ouverte', 'Suite parentale', 'Dressing', 'Bureau', 'Buanderie', 'Deux salles d’eau ou plus', 'WC séparés', 'Cheminée ou poêle', 'Double vitrage',
           'Volets électriques', 'Climatisation', 'Pompe à chaleur', 'Chauffage au gaz', 'Chauffage électrique', 'Chauffage collectif', 'Panneaux solaires', 'Fibre', 'Alarme ou digicode', 'Gardien'] },
       { id: 'bien_exterieur', type: 'multi', court: 'Extérieur', label: 'Surface du terrain ou terrasse / balcon',
         options: ['Balcon', 'Terrasse de moins de 10 m²', 'Terrasse de 10 m² et plus', 'Terrain de moins de 200 m²', 'Terrain de 200 à 500 m²', 'Terrain de plus de 500 m²', 'Aucun'] },
       { id: 'bien_environnement', type: 'multi', court: 'Environnement', label: 'Environnement immédiat', aide: 'Plusieurs réponses possibles.',
+        exclusifs: [['Très lumineux', 'Peu lumineux'], ['Mitoyen', 'Non mitoyen'], ['Sans vis-à-vis', 'Avec vis-à-vis']],
         options: ['Vue dégagée', 'Très lumineux', 'Peu lumineux', 'Beaux volumes', 'Calme', 'Mitoyen', 'Non mitoyen', 'Sans vis-à-vis', 'Avec vis-à-vis', 'Nuisances sonores', 'Autres nuisances'] },
       { id: 'estimation', type: 'single', court: 'Estimation', label: 'Souhaitez-vous faire estimer votre bien par nos soins ?', options: ['Oui', 'Pourquoi pas'] }
     ] }
   ];
+
+  // Posée une seule fois, tout à la fin : après la dernière question de la dernière étape, propriétaire ou non.
+  var COMMENTAIRE = { id: 'commentaire', type: 'area', court: 'Son commentaire', label: 'Un commentaire à ajouter ?', exemple: 'Facultatif', max: 1000 };
 
   // Questions retirées du formulaire : elles restent lisibles sur la fiche pour les réponses déjà enregistrées.
   var ANCIENNES = {
@@ -87,7 +93,9 @@
     return ETAPES.filter(function (e) { return !e.si || e.si(r, ctx); });
   }
   function questionsVisibles(etape, r, ctx) {
-    return etape.questions.filter(function (q) { return !q.si || q.si(r, ctx); });
+    var liste = etape.questions.filter(function (q) { return !q.si || q.si(r, ctx); });
+    var derniere = (etape.id === 'situation' && r.proprietaire === 'Non') || (etape.id === 'monbien' && estProprietaire(r));
+    return derniere ? liste.concat(COMMENTAIRE) : liste;
   }
 
   var CONTROLE = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f​-‏‪-‮⁦-⁩]/g;
@@ -142,6 +150,8 @@
     if (q.type === 'date') return vide(v) || lireDate(v) ? null : MESSAGES[q.id];
     if (q.type === 'montant') return vide(v) || lireMontant(v) !== null ? null : MESSAGES[q.id];
     if (q.obligatoire && (!v || (q.options && q.options.indexOf(v) === -1))) return MESSAGES[q.id] || 'Cette réponse est nécessaire.';
+    var paire = Array.isArray(v) && (q.exclusifs || []).filter(function (p) { return v.indexOf(p[0]) !== -1 && v.indexOf(p[1]) !== -1; })[0];
+    if (paire) return 'Choisissez « ' + paire[0] + ' » ou « ' + paire[1] + ' », pas les deux.';
     return null;
   }
 
@@ -182,6 +192,8 @@
         }
       }
     }
+    var note = nettoyer(r[COMMENTAIRE.id], COMMENTAIRE.max, true);
+    if (note) propre[COMMENTAIRE.id] = note;
     return { reponses: propre };
   }
 
@@ -204,6 +216,9 @@
       e.questions.forEach(function (q) { vues[q.id] = true; ligne(lignes, q.id, q.court, q.type); });
       if (lignes.length) sortie.push({ titre: e.titre, lignes: lignes });
     });
+    var note = [];
+    ligne(note, COMMENTAIRE.id, COMMENTAIRE.court);
+    if (note.length) sortie.push({ titre: 'Commentaire', lignes: note });
     var anciennes = [];
     Object.keys(ANCIENNES).forEach(function (id) { if (!vues[id]) ligne(anciennes, id, ANCIENNES[id]); });
     if (anciennes.length) sortie.push({ titre: 'Anciennes réponses', lignes: anciennes });

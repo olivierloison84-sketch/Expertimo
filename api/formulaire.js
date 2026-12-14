@@ -67,7 +67,7 @@ function mailAgent(d) {
   const nom = court((d.prenom || '') + ' ' + (d.nom || ''), 120) || 'Un acquéreur';
   const estimation = Q.demandeEstimation(d.reponses);
   const sujet = estimation ? nom + ' demande une estimation' : nom + ' a rempli votre formulaire';
-  const ligne = (l, v) => v ? '<tr><td style="padding:4px 12px 4px 0;color:#666">' + esc(l) + '</td><td style="padding:4px 0;font-weight:600">' + esc(v) + '</td></tr>' : '';
+  const ligne = (l, v, style) => v ? '<tr><td style="padding:4px 12px 4px 0;color:#666;vertical-align:top">' + esc(l) + '</td><td style="padding:4px 0;font-weight:600' + (style || '') + '">' + esc(v) + '</td></tr>' : '';
   const r = d.reponses;
   const accord = {
     enregistre: 'Oui', non_demande: 'Non', refuse_desinscrit: 'Non (contact désinscrit)',
@@ -79,6 +79,7 @@ function mailAgent(d) {
     + ligne('Téléphone', r.telephone) + ligne('E-mail', r.email)
     + (estimation ? ligne('Estimation', r.estimation) + ligne('Son bien', [r.bien_type, r.bien_surface].filter(Boolean).join(', ')) + ligne('Adresse du bien', r.bien_adresse) : '')
     + ligne('Accepte vos e-mails', accord)
+    + ligne('Son commentaire', r.commentaire, ';white-space:pre-wrap;word-break:break-word')
     + '</table>'
     + '<p><a href="' + APP_URL + '" style="display:inline-block;background:#0C8A5F;color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;font-weight:600">Voir ses réponses dans Privency</a></p>'
     + '<p style="color:#6b7280;font-size:12px">Onglet « Mes acquéreurs », puis sa fiche.</p></div>';

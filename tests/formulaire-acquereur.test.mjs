@@ -215,6 +215,41 @@ assert(['Budget = 250 à 300 000 €', 'Surface habitable = Autre : 75', 'Ce qui
 assert(!lignes(ancienne).join().includes('inconnu'));
 ok('conditions respectées ; nouvelles et anciennes réponses lisibles sur la fiche');
 
+// ── choix qui s'excluent, DPE, commentaire
+const proprio = plus => reponses(db1.a, Object.assign({ proprietaire: 'Oui' }, plus));
+for (const paire of [['Très lumineux', 'Peu lumineux'], ['Mitoyen', 'Non mitoyen'], ['Sans vis-à-vis', 'Avec vis-à-vis']]) {
+  const res = await envoyer(db1.jeton, proprio({ bien_environnement: paire }));
+  assert.strictEqual(res.code, 400, paire.join()); assert.strictEqual(res.corps.champ, 'bien_environnement');
+  assert.deepStrictEqual(Q.valider(proprio({ bien_environnement: [paire[1]] }), {}).reponses.bien_environnement, [paire[1]]);
+}
+assert.strictEqual((await un('select rempli_at from public.formulaires_acquereur where jeton = $1', [db1.jeton])).rempli_at, null);
+assert.deepStrictEqual(Q.valider(proprio({ bien_environnement: ['Très lumineux', 'Non mitoyen', 'Avec vis-à-vis'] }), {}).reponses.bien_environnement,
+  ['Très lumineux', 'Non mitoyen', 'Avec vis-à-vis']);
+const bien = Q.ETAPES.find(e => e.id === 'monbien').questions;
+const atouts = bien.find(q => q.id === 'bien_atouts').options;
+assert(atouts.length === 29 && !atouts.includes('Dernier étage'));
+assert.strictEqual(bien[bien.findIndex(q => q.id === 'bien_chambres') + 1].id, 'bien_dpe');
+assert.strictEqual(Q.valider(proprio({ bien_dpe: 'D' }), {}).reponses.bien_dpe, 'D');
+for (const v of [undefined, '', 'H']) { const x = Q.valider(proprio({ bien_dpe: v }), {}); assert(!x.erreur && !('bien_dpe' in x.reponses), 'DPE facultatif'); }
+assert(!('bien_dpe' in Q.valider(reponses(db1.a, { bien_dpe: 'D' }), {}).reponses));
+const posees = r => Q.etapesVisibles(r, {}).flatMap(e => Q.questionsVisibles(e, r, {})).map(q => q.id);
+for (const r of [{ proprietaire: 'Non' }, { proprietaire: 'Oui' }]) {
+  const ids = posees(r);
+  assert.strictEqual(ids[ids.length - 1], 'commentaire'); assert.strictEqual(ids.filter(i => i === 'commentaire').length, 1);
+}
+for (const p of ['Non', 'Oui'])
+  assert.strictEqual(Q.valider(reponses(db1.a, { proprietaire: p, commentaire: '  Bonjour\r\nà vous  ' }), {}).reponses.commentaire, 'Bonjour\nà vous');
+assert.strictEqual(Q.valider(reponses(db1.a, { commentaire: 'x'.repeat(3000) }), {}).reponses.commentaire.length, 1000);
+assert(!('commentaire' in Q.valider(reponses(db1.a, { commentaire: { a: 1 } }), {}).reponses));
+const vu = Q.resumer({ commentaire: '<img src=x>' });
+assert.deepStrictEqual(vu, [{ titre: 'Commentaire', lignes: [['Son commentaire', '<img src=x>']] }]);
+envois = [];
+const com = await nouveau();
+assert.strictEqual((await envoyer(com.jeton, reponses(com.a, { commentaire: '<script>alert(1)</script>\n<a href="x">clic</a>' }))).code, 200);
+assert(envois[0].html.includes('Son commentaire') && envois[0].html.includes('&lt;script&gt;alert(1)&lt;/script&gt;\n&lt;a href=&quot;x&quot;&gt;'), envois[0].html);
+assert(!envois[0].html.includes('<script') && !envois[0].html.includes('<a href="x"'));
+ok('paires exclusives refusées, 29 caractéristiques, DPE facultatif, commentaire en texte brut');
+
 // ── envoi sans consentement, non propriétaire
 envois = [];
 const s = await nouveau();
