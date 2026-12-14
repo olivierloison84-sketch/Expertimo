@@ -62,6 +62,23 @@ const PROD = 'https://app.privency.fr/app.html#acquereurs';
   ok(v.remplace === '/login.html' && !v.cible, 'sans lien : connexion comme avant');
   ok(/if \(window\._lienDirect\) goToStep\(11\);/.test(app) && /if \(!lienDirect\) goToStep\(6\)/.test(app), 'l\'onglet « Mes acquéreurs » s\'ouvre, même en lecture seule, sans double ouverture');
 
+  // ───── application déjà ouverte : le lien arrive sans rechargement de la page ─────
+  const debut = app.indexOf('<script>\n// Lien reçu par e-mail');
+  const script = app.slice(debut + 9, app.indexOf('</script>', debut));
+  function dejaOuverte() {
+    const vu = { onglets: [], historique: null, ecoute: null };
+    const window = { _lienDirect: undefined, location: { hash: '', pathname: '/app.html', search: '' }, addEventListener: (n, f) => { if (n === 'hashchange') vu.ecoute = f; } };
+    vm.runInNewContext(script, { window, history: { replaceState: (a, b, u) => { vu.historique = u; } }, goToStep: n => vu.onglets.push([n, window._lienDirect && window._lienDirect.id]) });
+    vu.aller = hash => { window.location.hash = hash; vu.ecoute(); };
+    return vu;
+  }
+  let o = dejaOuverte();
+  o.aller('#acquereurs/' + MIEN);
+  ok(o.onglets.length === 1 && o.onglets[0][0] === 11 && o.onglets[0][1] === MIEN && o.historique === '/app.html', 'application déjà ouverte : l\'onglet et la fiche s\'ouvrent');
+  o = dejaOuverte();
+  o.aller('#acquereurs'); o.aller('#autre'); o.aller('#acquereurs/x');
+  ok(o.onglets.length === 1 && o.onglets[0][1] === null, 'application déjà ouverte : « #acquereurs » ouvre l\'onglet, le reste est ignoré');
+
   // ───── ouverture de la fiche dans l'écran ─────
   const js = lire('acquereurs-ecran.js');
   const contact = (id, agent, nom) => ({ id, agent_user_id: agent, prenom: 'Test', nom, telephone: null, telephone_normalise: null, email: null,
