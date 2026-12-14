@@ -128,6 +128,9 @@ const PROD = 'https://app.privency.fr/app.html#acquereurs';
   ok(section.split('contact@privency.fr').length === 3 && !section.includes('[ADRESSE'), 'politique : adresse de contact Privency pour l\'effacement et les droits');
   ok(!section.includes('olivier.loison'), 'politique : pas l\'adresse personnelle dans la partie formulaire');
 
+  ok(!politique.includes('Note pour Olivier'), 'politique : aucune note interne sur la page publique');
+  ok(section.includes('conservées au maximum 3 ans après le dernier contact avec votre conseiller, puis supprimées'), 'politique : durée de conservation annoncée (effacement automatique : lot SQL 15 à activer)');
+
   console.log(echecs ? echecs + ' échec(s)' : 'Tout passe.');
   process.exit(echecs ? 1 : 0);
 })().catch(e => { console.error('ERREUR', e); process.exit(1); });

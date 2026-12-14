@@ -116,7 +116,6 @@ Email : olivier.loison@expertimo.com</p>
 <li><strong>Anthropic</strong> — fourniture du modèle d'intelligence artificielle utilisé par le chatbot ; les messages échangés avec le chatbot sur une fiche sont transmis à cette API pour générer une réponse</li>
 </ul>
 <p>Ces prestataires n'utilisent les données que pour exécuter les services techniques qui leur sont confiés et n'en font aucun usage commercial propre. Certains de ces prestataires étant établis hors de l'Union européenne (États-Unis), les transferts de données sont encadrés par les garanties prévues par ces prestataires (clauses contractuelles types de la Commission européenne ou mécanisme équivalent).</p>
-<div class="note">Note pour Olivier : je te recommande de vérifier, pour chaque prestataire listé ci-dessus, qu'il propose bien une clause de sous-traitance RGPD (DPA) et de la signer/accepter si ce n'est pas déjà fait — c'est en général disponible gratuitement dans les paramètres de compte de chaque service.</div>
 
 <h2>Durée de conservation</h2>
 <ul>
@@ -125,7 +124,6 @@ Email : olivier.loison@expertimo.com</p>
 <li><strong>Statistiques de consultation</strong> : conservées dans les mêmes conditions que les fiches auxquelles elles se rattachent</li>
 <li><strong>Documents demandés et questions posées à l'assistant</strong> : supprimés automatiquement après 12 mois (ou plus tôt sur demande de l'agent ou de l'acquéreur)</li>
 </ul>
-<div class="note">Note pour Olivier : ce paragraphe reflète maintenant fidèlement le fonctionnement réel vérifié dans le code (le webhook de résiliation Stripe ne fait que changer un statut, il ne supprime rien). C'est moins séduisant qu'une suppression automatique, mais c'est honnête — et c'est ce qui compte légalement. Ajouter une vraie purge automatique reste une bonne amélioration à prévoir.</div>
 
 <h2>Droits des personnes concernées</h2>
 <p>Conformément au RGPD et à la loi Informatique et Libertés, toute personne concernée (agent ou acquéreur) dispose des droits suivants sur ses données :
@@ -155,9 +153,9 @@ Email : olivier.loison@expertimo.com</p>
 <p><strong>Pourquoi</strong> : pour étudier votre projet immobilier et vous répondre.</p>
 <p><strong>Base légale</strong> : l'étude de votre demande (étape précontractuelle) et, pour la case « e-mails », votre accord.</p>
 <p><strong>Qui reçoit vos réponses</strong> : votre conseiller, responsable de vos données. Il les consulte dans son espace Privency et reçoit un e-mail d'alerte qui en reprend une partie. Privency, qui fait fonctionner l'outil, peut y accéder techniquement, avec ses prestataires Supabase (base de données), Vercel (hébergement) et Resend (envoi de l'e-mail). Vos données ne sont pas revendues.</p>
-<p><strong>Hors de l'Union européenne</strong> : certains de ces prestataires peuvent traiter vos données hors de l'Union européenne. La base de données est hébergée à Paris ; les serveurs de Vercel qui traitent le formulaire et le service d'envoi Resend sont aux États-Unis.</p>
+<p><strong>Hors de l'Union européenne</strong> : certains de ces prestataires peuvent traiter vos données hors de l'Union européenne. La base de données est hébergée à Paris ; les serveurs de Vercel qui traitent le formulaire et le service d'envoi Resend sont aux États-Unis. Resend déclare adhérer au cadre de protection des données UE–États-Unis et son contrat de traitement des données prévoit les clauses contractuelles types de la Commission européenne. Vercel déclare aussi adhérer au cadre UE–États-Unis.</p>
 <p><strong>La case « e-mails » est facultative.</strong> Vous pouvez envoyer le formulaire sans la cocher. Si vous la cochez, nous enregistrons la date, votre adresse et le texte accepté. Pour retirer votre accord, écrivez à votre conseiller.</p>
-<p><strong>Durée</strong> : vos réponses ne sont pas effacées automatiquement. Elles sont gardées jusqu'à leur suppression sur demande, ou jusqu'à la suppression du compte du conseiller. L'e-mail d'alerte reste dans sa messagerie tant qu'il ne l'efface pas.</p>
+<p><strong>Durée</strong> : vos réponses sont conservées au maximum 3 ans après le dernier contact avec votre conseiller, puis supprimées. Elles peuvent être effacées plus tôt sur demande, ou à la suppression du compte du conseiller. L'e-mail d'alerte reste dans sa messagerie tant qu'il ne l'efface pas.</p>
 <p><strong>Effacement</strong> : demandez-le à votre conseiller, ou à contact@privency.fr. Si vous avez demandé à ne plus être contacté, une empreinte illisible de votre e-mail et de votre téléphone est conservée pour respecter ce choix.</p>
 <p><strong>Vos droits</strong> : vous pouvez demander à accéder à vos données, à les corriger, ou vous opposer à leur utilisation, auprès de votre conseiller ou à contact@privency.fr. Vous pouvez aussi saisir la CNIL (cnil.fr).</p>
 <p><strong>Cookies et adresse IP</strong> : la page du formulaire n'utilise ni cookie ni mesure d'audience. Votre adresse IP sert à limiter les envois abusifs (40 demandes au plus par période de 10 minutes). Elle reste dans la mémoire temporaire du serveur jusqu'à son redémarrage et n'est pas enregistrée avec vos réponses. Notre hébergeur, Vercel, peut aussi la traiter dans ses journaux techniques, selon ses propres durées.</p>
