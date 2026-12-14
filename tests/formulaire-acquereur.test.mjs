@@ -77,9 +77,14 @@ const base = {
     getUser: async jwt => jwt === 'jwt-a' ? { data: { user: { id: A } } } : jwt === 'jwt-b' ? { data: { user: { id: B } } } : { data: {}, error: {} },
     admin: { getUserById: async id => ({ data: { user: { email: id === A ? 'compte-a@example.test' : 'compte-b@example.test' } } }) }
   },
-  from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { subscription_status: abonnement } }) }) }) })
+  from: table => table !== 'acquereurs'
+    ? { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { subscription_status: abonnement } }) }) }) }
+    : { select: () => ({ eq: (c1, id) => ({ eq: (c2, agent) => ({ maybeSingle: async () => {
+        if (panneLecture) return { data: null, error: { message: 'boom' } };
+        return { data: (await un('select consentement_at, desinscrit_at from public.acquereurs where id = $1 and agent_user_id = $2', [id, agent])) || null };
+      } }) }) }) }
 };
-let envois = [], appels = [], panneMail = false;
+let envois = [], appels = [], panneMail = false, panneLecture = false;
 const faux = async (url, o) => {
   appels.push(String(url));
   if (String(url).startsWith('https://res.cloudinary.com/')) {
@@ -303,9 +308,23 @@ ok('propriétaire : objet « demande une estimation », consentement daté avec 
 const avant = f.consentement_at.getTime();
 const re = jetonDe(await lien(p.a.id));
 assert.notStrictEqual(re, p.jeton, 'formulaire déjà rempli : nouveau lien');
+envois = [];
 assert.strictEqual((await envoyer(re, reponses(p.a), false)).code, 200);
 assert.strictEqual((await fiche(p.a.id)).consentement_at.getTime(), avant);
 ok('un nouvel envoi sans la case ne retire pas le consentement');
+const jour = new Date(avant).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Paris' });
+assert(envois[0].html.includes('Case non cochée cette fois (accord déjà donné le ' + jour + ')'), envois[0].html);
+ok('e-mail : accord déjà donné rappelé avec sa date');
+envois = []; panneLecture = true;
+assert.strictEqual((await envoyer(jetonDe(await lien(p.a.id)), reponses(p.a), false)).code, 200);
+panneLecture = false;
+assert(envois[0].html.includes('>Case non cochée cette fois<') && !envois[0].html.includes('>Non<'), envois[0].html);
+ok('e-mail : fiche illisible, ni « Non » ni date inventée');
+envois = [];
+const jamais = await nouveau();
+assert.strictEqual((await envoyer(jamais.jeton, reponses(jamais.a), false)).code, 200);
+assert(envois[0].html.includes('>Non<') && !envois[0].html.includes('accord déjà donné'), envois[0].html);
+ok('e-mail : jamais d\'accord, toujours « Non »');
 
 // ── autre adresse saisie
 const au = await nouveau();
