@@ -66,8 +66,8 @@
     ajouter(h, ajouter(el('div', 'agent'), photo, qui, a.tel ? lienTel(a.tel, 'tel') : null));
     if (avecAccueil) {
       var p = (donnees.contact.prenom || '').trim();
-      h.appendChild(el('h1', null, p ? 'Bonjour ' + p + ' !' : 'Bonjour !'));
-      h.appendChild(el('p', null, 'J’ai bien reçu votre demande. Que ce bien vous convienne ou non, je peux chercher pour vous : dites-moi en quelques minutes ce que vous cherchez vraiment. Presque tout se coche.'));
+      h.appendChild(el('h1', null, 'Votre projet nous intéresse ! Décrivez-le'));
+      h.appendChild(el('p', null, (p ? 'Bonjour ' + p + ', j’ai' : 'J’ai') + ' bien reçu votre demande. Dites-moi en quelques minutes ce que vous cherchez.'));
       var d = donnees.demande, portail = PORTAILS[d.portail];
       if (portail || d.reference) {
         ajouter(h, ajouter(el('div', 'bien'), el('span', 'k', 'Votre demande'),
@@ -138,8 +138,9 @@
     if (q.obligatoire) titre.appendChild(el('span', 'obl', ' (obligatoire)'));
     var long = q.type === 'area';
     var c = el(long ? 'textarea' : 'input', long ? null : 'inp');
-    if (!long) c.type = q.type === 'email' || q.type === 'tel' ? q.type : 'text';
-    c.id = 'q-' + q.id; c.name = q.id; c.maxLength = q.max; c.placeholder = q.exemple || '';
+    if (!long) c.type = q.type === 'email' || q.type === 'tel' || q.type === 'date' ? q.type : 'text';
+    if (q.type === 'montant') c.inputMode = 'numeric';
+    c.id = 'q-' + q.id; c.name = q.id; if (q.max) c.maxLength = q.max; c.placeholder = q.exemple || '';
     c.autocomplete = q.remplir || 'off';
     c.value = reponses[q.id] || '';
     c.addEventListener('input', function () { reponses[q.id] = c.value; });
@@ -157,18 +158,7 @@
 
   function question(q) {
     if (q.type === 'single' || q.type === 'multi') return pastilles(q);
-    if (q.type === 'check') {
-      var c = caseACocher(q.label, q.aide, reponses[q.id] === true, function (v) { reponses[q.id] = v; }, 'q-' + q.id);
-      c.setAttribute('data-q', q.id);
-      return c;
-    }
     return saisie(q);
-  }
-
-  function conseils() {
-    var t = Q.CONSEILS_PREMIER_ACHAT, a = el('aside', 'tip'), ul = el('ul');
-    t.points.forEach(function (p) { ul.appendChild(el('li', null, p)); });
-    return ajouter(a, el('h3', null, t.titre), ul, el('p', null, t.note));
   }
 
   function rendre(focus) {
@@ -183,12 +173,7 @@
     ajouter(corps, ajouter(el('div'), barre, el('p', 'stepno', 'Étape ' + (indice + 1) + ' sur ' + etapes.length + (reste ? ' · plus que ' + reste + ' pour finir' : ' · c’est la dernière'))));
     var bloc = el('div', 'step');
     ajouter(bloc, ajouter(el('div', 'sh'), el('h2', null, e.titre), el('p', null, e.sous)));
-    var coordonnees = false;
-    Q.questionsVisibles(e, reponses, ctx).forEach(function (q) {
-      if (q.coordonnee && !coordonnees) { coordonnees = true; bloc.appendChild(el('h3', null, 'Vos coordonnées')); }
-      bloc.appendChild(question(q));
-      if (q.id === 'premier' && reponses.premier === 'Oui') bloc.appendChild(conseils());
-    });
+    Q.questionsVisibles(e, reponses, ctx).forEach(function (q) { bloc.appendChild(question(q)); });
     if (derniere && donnees.consentement) {
       var z = el('div', 'accord');
       z.appendChild(caseACocher(donnees.consentement.texte, 'Facultatif. Vous pouvez envoyer le formulaire sans cocher cette case, et retirer votre accord à tout moment.',
@@ -277,7 +262,7 @@
     var p = (r.prenom || '').trim();
     corps.appendChild(el('h1', null, p ? 'Merci ' + p + ', c’est tout bon !' : 'Merci, c’est tout bon !'));
     corps.appendChild(el('p', null, 'J’ai bien reçu votre projet et je reviens vite vers vous.'));
-    var points = [r.type ? r.type.join(' ou ') : '', r.secteurs ? r.secteurs.slice(0, 40) : '', r.budget, r.delai].filter(Boolean);
+    var points = [r.type ? r.type.join(' ou ') : '', r.secteurs ? r.secteurs.slice(0, 40) : '', r.budget ? Q.euros(r.budget) : ''].filter(Boolean);
     if (points.length) {
       var rec = el('div', 'recap');
       points.forEach(function (x) { rec.appendChild(el('span', null, x)); });

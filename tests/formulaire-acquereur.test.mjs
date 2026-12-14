@@ -41,6 +41,7 @@ for (const f of ['03-verrou-consentement.sql', '07-traitement-mails-lot2.sql', '
 const q = async (s, p = []) => (await db.query(s, p)).rows;
 const un = async (s, p = []) => (await q(s, p))[0];
 let n = 0;
+const Q = createRequire(import.meta.url)('../formulaire-questions.js');
 const ok = m => { n++; console.log('ok ' + m); };
 
 // ── le fichier 12 refuse de s'exécuter sans le secret
@@ -185,17 +186,47 @@ assert.strictEqual((await envoyer(ob.jeton, reponses(ob.a, { telephone: 'abc' })
 assert.strictEqual((await un('select rempli_at from public.formulaires_acquereur where jeton = $1', [ob.jeton])).rempli_at, null);
 ok('propriétaire, achat lié à une vente, téléphone et e-mail sont obligatoires');
 
+// ── contrôle serveur de la date et du budget
+const db1 = await nouveau();
+for (const [champ, valeur] of [['budget', 'beaucoup'], ['budget', '<b>1 €</b>'], ['budget', '999'], ['budget', '250000,50'], ['budget', 1e12], ['budget', ['250000']],
+  ['debut_recherches', '2026-02-30'], ['debut_recherches', '01/09/2026'], ['debut_recherches', '1999-01-01'], ['debut_recherches', '2099-01-01'], ['debut_recherches', { a: 1 }]]) {
+  const res = await envoyer(db1.jeton, reponses(db1.a, { [champ]: valeur }));
+  assert.strictEqual(res.code, 400, champ + ' ' + JSON.stringify(valeur)); assert.strictEqual(res.corps.champ, champ);
+}
+assert.strictEqual((await un('select rempli_at from public.formulaires_acquereur where jeton = $1', [db1.jeton])).rempli_at, null);
+for (const [saisi, attendu] of [['250 000', 250000], ['250.000 €', 250000], [320000, 320000]])
+  assert.strictEqual(Q.valider(reponses(db1.a, { budget: saisi }), {}).reponses.budget, attendu);
+assert(!('budget' in Q.valider(reponses(db1.a, { budget: '  ' }), {}).reponses));
+ok('date et budget contrôlés par le serveur');
+
+// ── questions conditionnelles, anciennes réponses sur la fiche
+const cond = Q.valider(reponses(db1.a, { etude: 'Non', etude_organismes: ['LCL'], type: ['Maison'], etage: ['Peu importe'], bien_type: 'Maison' }), {}).reponses;
+assert(!('etude_organismes' in cond) && !('etage' in cond) && !('bien_type' in cond));
+const cond2 = Q.valider(reponses(db1.a, { etude: 'Oui', etude_organismes: ['LCL', 'Autre'], etude_organismes_autre: 'Ma banque', type: ['Appartement'], etage: ['3e à 5e'] }), {}).reponses;
+assert.deepStrictEqual([cond2.etude_organismes, cond2.etude_organismes_autre, cond2.etage], [['LCL', 'Autre'], 'Ma banque', ['3e à 5e']]);
+const lignes = r => Q.resumer(r).flatMap(x => x.lignes.map(l => l.join(' = ')));
+const neuves = lignes(Object.assign({}, cond2, { budget: 250000, debut_recherches: '2026-09-01' }));
+assert(neuves.includes('Budget = 250\u00a0000\u00a0€') && neuves.includes('Recherche depuis le = 01/09/2026') && neuves.includes('Auprès de = LCL, Autre : Ma banque'), neuves.join(' | '));
+const ancienne = { statut: 'Oui, activement', budget: '250 à 300 000 €', surface: 'Autre', surface_autre: '75', atouts: ['Jardin'], delai: 'Dès que possible', avant_premiere: true, inconnu: 'x' };
+const vues = Q.resumer(ancienne);
+assert.strictEqual(vues[vues.length - 1].titre, 'Anciennes réponses');
+assert(['Budget = 250 à 300 000 €', 'Surface habitable = Autre : 75', 'Ce qui compte = Jardin', 'Acheter = Dès que possible', 'Avant-première = Oui', 'Recherche = Oui, activement']
+  .every(l => lignes(ancienne).includes(l)), lignes(ancienne).join(' | '));
+assert(!lignes(ancienne).join().includes('inconnu'));
+ok('conditions respectées ; nouvelles et anciennes réponses lisibles sur la fiche');
+
 // ── envoi sans consentement, non propriétaire
 envois = [];
 const s = await nouveau();
-const rs = await envoyer(s.jeton, reponses(s.a, { bien_type: 'Maison', estimation: 'Oui', budget: '250 à 300 000 €' }));
+const rs = await envoyer(s.jeton, reponses(s.a, { bien_type: 'Maison', estimation: 'Oui', budget: '250 000 €', debut_recherches: '2026-09-01' }));
 assert.strictEqual(rs.code, 200, JSON.stringify(rs.corps));
 let f = await fiche(s.a.id);
 assert.strictEqual(f.consentement_at, null);
 assert.strictEqual(f.statut, 'formulaire_rempli');
 assert.strictEqual((await un('select count(*)::int as c from public.consentements where acquereur_id = $1', [s.a.id])).c, 0);
 let rep = (await un('select reponses from public.formulaires_acquereur where jeton = $1', [s.jeton])).reponses;
-assert.strictEqual(rep.budget, '250 à 300 000 €');
+assert.strictEqual(rep.budget, 250000);
+assert.strictEqual(rep.debut_recherches, '2026-09-01');
 assert(!('bien_type' in rep) && !('estimation' in rep), 'non propriétaire : pas de bloc « Votre bien »');
 assert.strictEqual(envois.length, 1);
 assert.deepStrictEqual(envois[0].to, ['compte-a@example.test'], 'un seul mail, à l\'agent');
@@ -204,9 +235,9 @@ ok('envoi sans la case : enregistré, aucun consentement, agent prévenu');
 
 // ── double envoi
 envois = [];
-assert.strictEqual((await envoyer(s.jeton, reponses(s.a, { budget: 'Plus de 500 000 €' }), true)).code, 409);
+assert.strictEqual((await envoyer(s.jeton, reponses(s.a, { budget: '600 000' }), true)).code, 409);
 assert.strictEqual((await form({ action: 'ouvrir', jeton: s.jeton })).code, 409);
-assert.strictEqual((await un('select reponses from public.formulaires_acquereur where jeton = $1', [s.jeton])).reponses.budget, '250 à 300 000 €');
+assert.strictEqual((await un('select reponses from public.formulaires_acquereur where jeton = $1', [s.jeton])).reponses.budget, 250000);
 assert.strictEqual((await fiche(s.a.id)).consentement_at, null);
 assert.strictEqual(envois.length, 0);
 const double = await nouveau();
@@ -317,14 +348,14 @@ envois = [];
 const x = await nouveau();
 const piege = '<img src=x onerror=alert(1)>\r\nBcc: pirate@example.test';
 const rx = await envoyer(x.jeton, reponses(x.a, {
-  prenom: piege, nom: '"><script>', proprietaire: 'Oui', bien_adresse: piege, estimation: 'Oui', libre: 'A'.repeat(5000),
-  budget: '<b>1 €</b>', type: ['Maison', '<x>'], statut: { toString: 'x' }, inconnu: 'zzz', __proto__x: 1, consentement_at: '2020-01-01'
+  prenom: piege, nom: '"><script>', proprietaire: 'Oui', bien_adresse: piege, estimation: 'Oui', secteurs: 'A'.repeat(5000),
+  type: ['Maison', '<x>'], statut: { toString: 'x' }, inconnu: 'zzz', __proto__x: 1, consentement_at: '2020-01-01'
 }), 'true');
 assert.strictEqual(rx.code, 200);
 rep = (await un('select reponses from public.formulaires_acquereur where jeton = $1', [x.jeton])).reponses;
-assert(!('inconnu' in rep) && !('budget' in rep) && !('statut' in rep) && !('consentement_at' in rep));
+assert(!('inconnu' in rep) && !('statut' in rep) && !('consentement_at' in rep));
 assert.deepStrictEqual(rep.type, ['Maison']);
-assert.strictEqual(rep.libre.length, 1000);
+assert.strictEqual(rep.secteurs.length, 500);
 assert(!/[\r\n]/.test(envois[0].subject));
 assert(!envois[0].html.includes('<img') && !envois[0].html.includes('<script'));
 assert.deepStrictEqual(envois[0].to, ['compte-a@example.test']);

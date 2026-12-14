@@ -8,113 +8,75 @@
   'use strict';
 
   var OUI_NON = ['Oui', 'Non'];
-  var ETUDE = {
-    actif: 'Oui, activement', calme: 'Oui, mais sans urgence', trouve: 'J’ai déjà trouvé', pause: 'Je mets ma recherche en pause',
-    noTalk: 'Je préfère ne pas en parler', locataire: 'Locataire', travaux: 'État du bien', appel: 'Appel téléphonique'
-  };
-  var BUDGETS = ['Moins de 200 000 €', '200 à 250 000 €', '250 à 300 000 €', '300 à 350 000 €', '350 à 400 000 €',
-    '400 à 500 000 €', 'Plus de 500 000 €', 'Je ne sais pas encore'];
+  var ORGANISMES = ['Crédit Agricole', 'BNP Paribas', 'Société Générale', 'LCL', 'Caisse d’Épargne', 'Banque Populaire',
+    'Crédit Mutuel', 'CIC', 'La Banque Postale', 'BoursoBank', 'CAFPI', 'Meilleurtaux', 'Pretto', 'Autre'];
+  var TYPES_BIEN = ['Maison', 'Appartement', 'Terrain', 'Immeuble', 'Local ou commerce', 'Parking ou garage'];
 
   function estProprietaire(r) { return r.proprietaire === 'Oui'; }
-  function aVisite(r) { return r.visites === 'Oui'; }
+  function chercheAppartement(r) { return Array.isArray(r.type) && r.type.indexOf('Appartement') !== -1; }
 
-  // type : single | multi | text | area | check | email | tel
+  // type : single | multi | text | area | email | tel | date | montant
   // si    : la question n'est posée (et sa réponse gardée) que si la fonction renvoie vrai
   // autre : l'option qui ouvre un champ libre, enregistré sous « <id>_autre »
   // court : libellé affiché sur la fiche de l'agent
   var ETAPES = [
-    { id: 'ou', titre: 'Où en êtes-vous ?', sous: 'Quelques clics pour faire connaissance.', icone: 'compass', questions: [
-      { id: 'statut', type: 'single', court: 'Recherche', label: 'Êtes-vous toujours à la recherche d’un bien ?',
-        options: [ETUDE.actif, ETUDE.calme, ETUDE.trouve, ETUDE.pause] },
-      { id: 'premier', type: 'single', court: 'Premier achat', label: 'S’agit-il de votre premier achat ?', options: OUI_NON },
-      { id: 'agences', type: 'single', court: 'Autre agence', label: 'Êtes-vous déjà suivi par une autre agence ?',
-        options: ['Non, vous êtes le premier', 'Oui, une autre agence', 'Oui, plusieurs agences'] },
-      { id: 'visites', type: 'single', court: 'A déjà visité', label: 'Avez-vous déjà visité d’autres biens ?', options: ['Oui', 'Non, c’est le début'] },
-      { id: 'nbvis', type: 'single', court: 'Nombre de visites', label: 'Combien environ ?', options: ['1 ou 2', '3 à 5', '6 à 10', 'Plus de 10'], si: aVisite },
-      { id: 'pourquoi', type: 'multi', court: 'Pourquoi pas d’achat', label: 'Pourquoi ne vous êtes-vous pas positionné ?', aide: 'Plusieurs réponses possibles.',
-        options: ['Trop cher', 'Pas le bon quartier', 'Travaux trop importants', 'Trop petit ou trop grand', 'Pas de coup de cœur', 'Vendu avant ma décision', 'Financement pas prêt', 'Autre'],
-        autre: 'Autre', autreAide: 'Dites-moi ce qui n’allait pas', si: aVisite },
-      { id: 'offre', type: 'single', court: 'Offre déjà faite', label: 'Avez-vous déjà fait une offre d’achat ?', options: OUI_NON, si: aVisite },
-      { id: 'issue', type: 'single', court: 'Suite de l’offre', label: 'Qu’est-il arrivé à votre offre ?',
-        options: ['Elle est en cours', 'Refusée par le vendeur', 'Un autre acquéreur a été retenu', 'Mon financement n’a pas suivi', 'J’ai renoncé', 'Autre'],
-        autre: 'Autre', autreAide: 'Racontez-moi en quelques mots', si: function (r) { return aVisite(r) && r.offre === 'Oui'; } }
+    { id: 'contact', titre: 'Vos coordonnées', sous: 'Pour pouvoir vous répondre.', questions: [
+      { id: 'prenom', type: 'text', court: 'Prénom', label: 'Prénom', max: 100, remplir: 'given-name' },
+      { id: 'nom', type: 'text', court: 'Nom', label: 'Nom', max: 100, remplir: 'family-name' },
+      { id: 'telephone', type: 'tel', court: 'Téléphone', label: 'Téléphone', obligatoire: true, max: 30, remplir: 'tel', exemple: '06 00 00 00 00' },
+      { id: 'email', type: 'email', court: 'E-mail', label: 'E-mail', obligatoire: true, max: 320, remplir: 'email' }
     ] },
-    { id: 'projet', titre: 'Vous et votre projet', sous: 'Pour comprendre ce qui vous motive.', icone: 'home', questions: [
-      { id: 'ville', type: 'text', court: 'Habite à', label: 'Dans quelle ville habitez-vous actuellement ?', exemple: 'Ville', max: 100 },
+    { id: 'projet', titre: 'Votre projet d’achat', sous: 'Cochez ce qui vous correspond.', questions: [
+      { id: 'etude', type: 'single', court: 'Étude de financement', label: 'Avez-vous déjà réalisé une étude de financement ?', options: OUI_NON },
+      { id: 'etude_organismes', type: 'multi', court: 'Auprès de', label: 'Auprès de quel(s) organisme(s) ?', aide: 'Plusieurs réponses possibles.',
+        options: ORGANISMES, autre: 'Autre', autreAide: 'Nom de l’organisme', si: function (r) { return r.etude === 'Oui'; } },
+      { id: 'projet', type: 'single', court: 'Projet', label: 'Quel est votre projet immobilier ?', options: ['Résidence principale', 'Résidence secondaire', 'Investisseur', 'Promoteur'] },
+      { id: 'debut_recherches', type: 'date', court: 'Recherche depuis le', label: 'Début de vos recherches' },
+      { id: 'secteurs', type: 'area', court: 'Secteurs', label: 'Secteur(s) de vos recherches', exemple: 'Villes, quartiers ou rues', max: 500 },
+      { id: 'type', type: 'multi', court: 'Cherche', label: 'Type de bien recherché', aide: 'Plusieurs réponses possibles.', options: TYPES_BIEN },
+      { id: 'etage', type: 'multi', court: 'Étage', label: 'Étage souhaité', aide: 'Plusieurs réponses possibles.', si: chercheAppartement,
+        options: ['Rez-de-chaussée', '1er ou 2e', '3e à 5e', '6e et plus', 'Dernier étage', 'Peu importe'] },
+      { id: 'surface', type: 'single', court: 'Surface habitable', label: 'Surface habitable',
+        options: ['Moins de 40 m²', '40 à 59 m²', '60 à 79 m²', '80 à 99 m²', '100 à 129 m²', '130 à 159 m²', '160 m² et plus', 'Peu importe'] },
+      { id: 'pieces', type: 'single', court: 'Pièces', label: 'Nombre de pièces', options: ['1', '2', '3', '4', '5', '6 et plus', 'Peu importe'] },
+      { id: 'chambres', type: 'single', court: 'Chambres minimum', label: 'Chambres minimum', options: ['1', '2', '3', '4', '5 et plus', 'Peu importe'] },
+      { id: 'terrain', type: 'single', court: 'Terrain', label: 'Surface de terrain',
+        options: ['Pas besoin de terrain', 'Moins de 200 m²', '200 à 499 m²', '500 à 999 m²', '1 000 m² et plus', 'Peu importe'] },
+      { id: 'budget', type: 'montant', court: 'Budget', label: 'Quel est votre budget ?', aide: 'En euros.', exemple: 'Ex. 250 000', max: 20 }
+    ] },
+    { id: 'situation', titre: 'Votre situation', sous: 'Deux réponses nécessaires.', questions: [
       { id: 'proprietaire', type: 'single', court: 'Propriétaire', label: 'Êtes-vous propriétaire ?', options: OUI_NON, obligatoire: true },
-      { id: 'depend_vente', type: 'single', court: 'Achat lié à une vente', label: 'Votre achat dépend-il de la vente d’un bien ?', options: OUI_NON, obligatoire: true },
-      { id: 'vente', type: 'single', court: 'Son logement', label: 'Votre logement actuel', si: estProprietaire,
-        options: ['À vendre pour financer mon achat', 'À vendre après mon achat (crédit relais)', 'Déjà en vente avec une autre agence', 'Je le garde (location, résidence secondaire)', 'Je n’ai pas encore décidé'] },
-      { id: 'situation', type: 'single', court: 'Situation', label: 'Vous êtes actuellement…', si: function (r) { return r.proprietaire === 'Non'; },
-        options: [ETUDE.locataire, 'Hébergé gratuitement (famille, amis)', 'Autre situation'] },
-      { id: 'preavis', type: 'single', court: 'Peut quitter son logement', label: 'Quand pouvez-vous quitter votre logement ?',
-        options: ['Sans contrainte particulière', 'Préavis d’1 mois', 'Préavis de 3 mois', 'Fin de bail dans l’année', 'Je ne sais pas'],
-        si: function (r) { return r.proprietaire === 'Non' && r.situation === ETUDE.locataire; } },
-      { id: 'achatloue', type: 'single', court: 'Achèterait son logement loué', label: 'Seriez-vous intéressé pour acheter le logement que vous louez, s’il était à vendre ?',
-        options: ['Oui', 'Peut-être', 'Non'], si: function (r) { return r.proprietaire === 'Non' && r.situation === ETUDE.locataire; } },
-      { id: 'projet', type: 'single', court: 'Projet', label: 'Quel est votre projet ?', options: ['Résidence principale', 'Investissement locatif', 'Résidence secondaire', 'Autre projet'] },
-      { id: 'motifs', type: 'multi', court: 'Motivations', label: 'Qu’est-ce qui motive ce projet ?', aide: 'Plusieurs réponses possibles.',
-        options: ['Plus d’espace', 'Me rapprocher du travail ou des écoles', 'Devenir propriétaire', 'Changer de cadre de vie', 'Investir', 'Préparer la retraite', 'Autre raison'],
-        autre: 'Autre raison', autreAide: 'Écrivez ce que vous voulez, je vous lis.', autreLong: true }
-    ] },
-    { id: 'ideal', titre: 'Le bien idéal', sous: 'Cochez ce qui vous parle, ajoutez ce que vous voulez.', icone: 'search', questions: [
-      { id: 'type', type: 'multi', court: 'Cherche', label: 'Quel type de bien cherchez-vous ?', options: ['Maison', 'Appartement', 'Terrain', 'Immeuble de rapport', 'Local ou commerce'] },
-      { id: 'pieces', type: 'single', court: 'Pièces', label: 'Combien de pièces ?', options: ['1', '2', '3', '4', '5 et plus', 'Peu importe'] },
-      { id: 'surface', type: 'single', court: 'Surface minimale', label: 'Surface minimale souhaitée', options: ['40 m²', '60 m²', '80 m²', '100 m²', '130 m²', 'Peu importe', 'Autre'],
-        autre: 'Autre', autreAide: 'Votre surface minimale, en m²' },
-      { id: 'atouts', type: 'multi', court: 'Ce qui compte', label: 'Ce qui compte le plus pour vous', aide: 'Plusieurs réponses possibles.',
-        options: ['Jardin', 'Balcon ou terrasse', 'Parking ou garage', 'Cave', 'Ascenseur', 'Calme', 'Luminosité', 'Volumes', ETUDE.travaux, 'Quartier', 'Proche des transports', 'Proche des écoles', 'Autre'],
-        autre: 'Autre', autreAide: 'Ce qui compte pour vous et qui n’est pas dans la liste' },
-      { id: 'etat', type: 'single', court: 'Travaux', label: 'Côté travaux, vous êtes plutôt…', options: ['Prêt à habiter', 'Petits travaux (rafraîchissement)', 'Travaux importants acceptés', 'Peu importe'],
-        si: function (r) { return Array.isArray(r.atouts) && r.atouts.indexOf(ETUDE.travaux) !== -1; } },
-      { id: 'secteurs', type: 'area', court: 'Secteurs', label: 'Où cherchez-vous ?', aide: 'Écrivez autant de villes, de quartiers ou de rues que vous voulez.', exemple: 'Ex. une ville, un quartier près de la gare, une rue…', max: 500 }
-    ] },
-    { id: 'budget', titre: 'Budget et calendrier', sous: 'Pour ne vous proposer que des biens réalistes.', icone: 'pin', questions: [
-      { id: 'budget', type: 'single', court: 'Budget', label: 'Votre budget', options: BUDGETS },
-      { id: 'fin', type: 'single', court: 'Financement', label: 'Où en est votre financement ?',
-        options: ['Achat comptant', 'Accord de principe de ma banque', 'Simulation faite, pas encore d’accord', 'Pas encore de simulation', 'J’aimerais être accompagné pour ça', ETUDE.noTalk] },
-      { id: 'apport', type: 'single', court: 'Apport', label: 'Votre apport personnel', options: ['Aucun', 'Moins de 10 %', '10 à 20 %', 'Plus de 20 %', ETUDE.noTalk] },
-      { id: 'delai', type: 'single', court: 'Acheter', label: 'Quand souhaitez-vous acheter ?', options: ['Dès que possible', 'Dans les 3 mois', 'Dans 3 à 6 mois', 'Dans 6 à 12 mois', 'Plus tard, je me renseigne'] }
-    ] },
-    { id: 'contact', titre: 'Pour rester en contact', sous: 'Presque fini !', icone: 'chat', questions: [
-      { id: 'attrait', type: 'multi', court: 'Attiré par', label: 'Qu’est-ce qui vous a attiré dans ce bien ?', options: ['Le prix', 'Le quartier', 'La surface', 'Les photos', 'L’extérieur', 'Autre chose'],
-        si: function (r, ctx) { return !(ctx && ctx.aMessage); } },
-      { id: 'question', type: 'area', court: 'Question sur le bien', label: 'Une question sur ce bien ?', exemple: 'Facultatif', max: 1000, si: function (r, ctx) { return !(ctx && ctx.aMessage); } },
-      { id: 'libre', type: 'area', court: 'Un mot sur son projet', label: 'Un dernier mot sur votre projet idéal ?', exemple: 'Par exemple : un 4 pièces calme avec balcon, proche du RER.', max: 1000 },
-      { id: 'prenom', type: 'text', court: 'Prénom', label: 'Prénom', max: 100, remplir: 'given-name', coordonnee: true },
-      { id: 'nom', type: 'text', court: 'Nom', label: 'Nom', max: 100, remplir: 'family-name', coordonnee: true },
-      { id: 'email', type: 'email', court: 'E-mail', label: 'E-mail', obligatoire: true, max: 320, remplir: 'email', coordonnee: true },
-      { id: 'telephone', type: 'tel', court: 'Téléphone', label: 'Téléphone', obligatoire: true, max: 30, remplir: 'tel', exemple: '06 00 00 00 00', coordonnee: true },
-      { id: 'freq', type: 'single', court: 'Rythme souhaité', label: 'À quel rythme voulez-vous recevoir des biens ?', options: ['Dès qu’un bien correspond', 'Une fois par semaine', 'Deux fois par mois', 'Une fois par mois'] },
-      { id: 'canal', type: 'multi', court: 'Moyen préféré', label: 'Par quel moyen ?', options: ['Email', 'SMS', 'WhatsApp', ETUDE.appel] },
-      { id: 'moment', type: 'multi', court: 'Pour l’appeler', label: 'Meilleur moment pour vous appeler', options: ['Matin', 'Midi', 'Fin de journée', 'Week-end'],
-        si: function (r) { return Array.isArray(r.canal) && r.canal.indexOf(ETUDE.appel) !== -1; } },
-      { id: 'avant_premiere', type: 'check', court: 'Avant-première', label: 'Je veux accéder en avant-première aux biens qui correspondent, avant leur mise en ligne sur les portails', aide: 'Facultatif.' }
+      { id: 'depend_vente', type: 'single', court: 'Lié à une revente', label: 'Êtes-vous lié à la revente de votre bien ou d’un bien ?', options: OUI_NON, obligatoire: true }
     ] },
     // Dernière étape, seulement pour les propriétaires.
-    { id: 'monbien', titre: 'Votre bien', sous: 'Quelques cases sur le logement dont vous êtes propriétaire.', icone: 'home', si: estProprietaire, questions: [
-      { id: 'bien_type', type: 'single', court: 'Type', label: 'Type de bien', options: ['Appartement', 'Maison', 'Terrain', 'Immeuble', 'Local ou commerce', 'Autre'] },
-      { id: 'bien_annee', type: 'single', court: 'Construction', label: 'Année de construction', options: ['Avant 1949', '1949 à 1974', '1975 à 1989', '1990 à 2005', '2006 à 2012', '2013 ou après', 'Je ne sais pas'] },
+    { id: 'monbien', titre: 'Votre bien', sous: 'Quelques cases sur le logement dont vous êtes propriétaire.', si: estProprietaire, questions: [
+      { id: 'bien_type', type: 'single', court: 'Type', label: 'De quel type de bien êtes-vous propriétaire ?', options: ['Appartement', 'Maison', 'Terrain', 'Immeuble', 'Local ou commerce', 'Autre'] },
+      { id: 'bien_annee', type: 'single', court: 'Construction', label: 'Année de construction',
+        options: ['1850 à 1913', '1914 à 1947', '1948 à 1969', '1970 à 1980', '1981 à 1991', '1992 à 2000', '2001 à 2005', '2006 à 2011', 'Après 2011', 'Je ne sais pas'] },
       { id: 'bien_adresse', type: 'text', court: 'Adresse', label: 'Adresse du bien', exemple: 'Numéro, rue, code postal, ville', max: 200, remplir: 'street-address' },
       { id: 'bien_surface', type: 'single', court: 'Surface', label: 'Surface habitable', options: ['Moins de 30 m²', '30 à 49 m²', '50 à 69 m²', '70 à 89 m²', '90 à 119 m²', '120 à 159 m²', '160 m² et plus', 'Je ne sais pas'] },
       { id: 'bien_pieces', type: 'single', court: 'Pièces', label: 'Nombre de pièces', options: ['1', '2', '3', '4', '5', '6 et plus'] },
       { id: 'bien_chambres', type: 'single', court: 'Chambres', label: 'Nombre de chambres', options: ['0', '1', '2', '3', '4', '5 et plus'] },
-      { id: 'bien_atouts', type: 'multi', court: 'Caractéristiques', label: 'Caractéristiques', aide: 'Cochez tout ce qui s’applique.',
-        options: ['Ascenseur', 'Cave', 'Parking', 'Garage', 'Cuisine équipée', 'Double vitrage', 'Dernier étage', 'Climatisation', 'Cheminée', 'Piscine'] },
-      { id: 'bien_exterieur', type: 'multi', court: 'Extérieur', label: 'Terrain ou terrasse',
+      { id: 'bien_atouts', type: 'multi', court: 'Caractéristiques', label: 'Caractéristiques techniques', aide: 'Cochez tout ce qui s’applique.',
+        options: ['Ascenseur', 'Dernier étage', 'Rez-de-jardin', 'Cave', 'Grenier ou combles', 'Sous-sol', 'Garage', 'Place de parking', 'Dépendance', 'Piscine',
+          'Cuisine équipée', 'Cuisine ouverte', 'Suite parentale', 'Dressing', 'Bureau', 'Buanderie', 'Deux salles d’eau ou plus', 'WC séparés', 'Cheminée ou poêle', 'Double vitrage',
+          'Volets électriques', 'Climatisation', 'Pompe à chaleur', 'Chauffage au gaz', 'Chauffage électrique', 'Chauffage collectif', 'Panneaux solaires', 'Fibre', 'Alarme ou digicode', 'Gardien'] },
+      { id: 'bien_exterieur', type: 'multi', court: 'Extérieur', label: 'Surface du terrain ou terrasse / balcon',
         options: ['Balcon', 'Terrasse de moins de 10 m²', 'Terrasse de 10 m² et plus', 'Terrain de moins de 200 m²', 'Terrain de 200 à 500 m²', 'Terrain de plus de 500 m²', 'Aucun'] },
-      { id: 'bien_environnement', type: 'multi', court: 'Environnement', label: 'Environnement',
-        options: ['Calme', 'Rue passante', 'Vue dégagée', 'Vis-à-vis', 'Proche des transports', 'Proche des commerces', 'Proche des écoles'] },
+      { id: 'bien_environnement', type: 'multi', court: 'Environnement', label: 'Environnement immédiat', aide: 'Plusieurs réponses possibles.',
+        options: ['Vue dégagée', 'Très lumineux', 'Peu lumineux', 'Beaux volumes', 'Calme', 'Mitoyen', 'Non mitoyen', 'Sans vis-à-vis', 'Avec vis-à-vis', 'Nuisances sonores', 'Autres nuisances'] },
       { id: 'estimation', type: 'single', court: 'Estimation', label: 'Souhaitez-vous faire estimer votre bien par nos soins ?', options: ['Oui', 'Pourquoi pas'] }
     ] }
   ];
 
-  var CONSEILS_PREMIER_ACHAT = {
-    titre: 'Premier achat : trois repères',
-    points: ['Frais de notaire : comptez environ 7 à 8 % du prix dans l’ancien, en plus du prix du bien.',
-      'Gardez une marge dans votre budget pour les à-côtés : déménagement, équipement, petits travaux.',
-      'Fixer votre budget avant de visiter permet de savoir quels biens vous sont vraiment accessibles.'],
-    note: 'Je vous en dis plus quand vous voulez, sans engagement.'
+  // Questions retirées du formulaire : elles restent lisibles sur la fiche pour les réponses déjà enregistrées.
+  var ANCIENNES = {
+    statut: 'Recherche', premier: 'Premier achat', agences: 'Autre agence', visites: 'A déjà visité', nbvis: 'Nombre de visites',
+    pourquoi: 'Pourquoi pas d’achat', offre: 'Offre déjà faite', issue: 'Suite de l’offre', ville: 'Habite à', vente: 'Son logement',
+    situation: 'Situation', preavis: 'Peut quitter son logement', achatloue: 'Achèterait son logement loué', motifs: 'Motivations',
+    atouts: 'Ce qui compte', etat: 'Travaux', fin: 'Financement', apport: 'Apport', delai: 'Acheter', attrait: 'Attiré par',
+    question: 'Question sur le bien', libre: 'Un mot sur son projet', freq: 'Rythme souhaité', canal: 'Moyen préféré',
+    moment: 'Pour l’appeler', avant_premiere: 'Avant-première'
   };
 
   function texteConsentement(nomAgent) {
@@ -144,16 +106,41 @@
   }
   var MESSAGES = {
     proprietaire: 'Dites-nous si vous êtes propriétaire.',
-    depend_vente: 'Dites-nous si votre achat dépend de la vente d’un bien.',
+    depend_vente: 'Dites-nous si vous êtes lié à la revente d’un bien.',
     email: 'Indiquez une adresse e-mail valide.',
-    telephone: 'Indiquez un numéro de téléphone valide.'
+    telephone: 'Indiquez un numéro de téléphone valide.',
+    debut_recherches: 'Vérifiez la date de début de vos recherches.',
+    budget: 'Indiquez votre budget en euros, en chiffres (exemple : 250 000).'
   };
+
+  function vide(v) { return v == null || (typeof v === 'string' && !v.trim()); }
+
+  // « 2026-09-01 » si la date existe, entre 2015 et dans deux ans ; sinon null.
+  function lireDate(v) {
+    var m = typeof v === 'string' && /^(\d{4})-(\d{2})-(\d{2})$/.exec(v);
+    if (!m) return null;
+    var d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+    if (d.getUTCMonth() !== +m[2] - 1 || d.getUTCDate() !== +m[3]) return null;
+    return +m[1] >= 2015 && +m[1] <= new Date().getUTCFullYear() + 2 ? v : null;
+  }
+  // « 250 000 € » -> 250000 ; entier entre 1 000 et 100 000 000, sinon null.
+  function lireMontant(v) {
+    var t = typeof v === 'number' ? String(v) : typeof v === 'string' && v.length <= 40 ? v.replace(/[\s€]/g, '') : '';
+    if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '');   // « 250.000 »
+    if (!/^\d{1,9}$/.test(t)) return null;
+    var n = Number(t);
+    return n >= 1000 && n <= 100000000 ? n : null;
+  }
+  function euros(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0') + '\u00a0€'; }
+  function dateFrancaise(v) { return v.split('-').reverse().join('/'); }
 
   // Message d'erreur d'une question obligatoire ou mal remplie, ou null.
   function erreurQuestion(q, r) {
     var v = r[q.id];
     if (q.type === 'email') return emailValide(nettoyer(v, q.max, false)) ? null : MESSAGES.email;
     if (q.type === 'tel') return telValide(nettoyer(v, q.max, false)) ? null : MESSAGES.telephone;
+    if (q.type === 'date') return vide(v) || lireDate(v) ? null : MESSAGES[q.id];
+    if (q.type === 'montant') return vide(v) || lireMontant(v) !== null ? null : MESSAGES[q.id];
     if (q.obligatoire && (!v || (q.options && q.options.indexOf(v) === -1))) return MESSAGES[q.id] || 'Cette réponse est nécessaire.';
     return null;
   }
@@ -180,8 +167,10 @@
             var choix = q.options.filter(function (o) { return v.indexOf(o) !== -1; });
             if (choix.length) propre[q.id] = choix;
           }
-        } else if (q.type === 'check') {
-          if (v === true) propre[q.id] = true;
+        } else if (q.type === 'date') {
+          if (!vide(v)) propre[q.id] = v;
+        } else if (q.type === 'montant') {
+          if (!vide(v)) propre[q.id] = lireMontant(v);
         } else {
           var t = nettoyer(v, q.max, q.type === 'area');
           if (t) propre[q.id] = t;
@@ -197,29 +186,36 @@
   }
 
   // Pour la fiche de l'agent : [{ titre, lignes: [[libellé, valeur]] }], étapes sans réponse omises.
+  // Les valeurs sont affichées telles qu'enregistrées : une ancienne réponse (budget en tranche, etc.) reste lisible.
   function resumer(reponses) {
     var r = reponses && typeof reponses === 'object' ? reponses : {};
-    var sortie = [];
+    var sortie = [], vues = {};
+    function ligne(lignes, id, court, type) {
+      var v = r[id];
+      if (v == null || v === '' || (Array.isArray(v) && !v.length)) return;
+      var t = v === true ? 'Oui' : Array.isArray(v) ? v.map(String).join(', ') : String(v);
+      if (type === 'montant' && typeof v === 'number') t = euros(v);
+      if (type === 'date' && lireDate(v)) t = dateFrancaise(v);
+      if (r[id + '_autre']) t += ' : ' + String(r[id + '_autre']);
+      lignes.push([court, t]);
+    }
     ETAPES.forEach(function (e) {
       var lignes = [];
-      e.questions.forEach(function (q) {
-        var v = r[q.id];
-        if (v == null || v === '' || (Array.isArray(v) && !v.length)) return;
-        var t = v === true ? 'Oui' : Array.isArray(v) ? v.map(String).join(', ') : String(v);
-        if (r[q.id + '_autre']) t += ' : ' + String(r[q.id + '_autre']);
-        lignes.push([q.court, t]);
-      });
+      e.questions.forEach(function (q) { vues[q.id] = true; ligne(lignes, q.id, q.court, q.type); });
       if (lignes.length) sortie.push({ titre: e.titre, lignes: lignes });
     });
+    var anciennes = [];
+    Object.keys(ANCIENNES).forEach(function (id) { if (!vues[id]) ligne(anciennes, id, ANCIENNES[id]); });
+    if (anciennes.length) sortie.push({ titre: 'Anciennes réponses', lignes: anciennes });
     return sortie;
   }
 
   function demandeEstimation(r) { return !!r && (r.estimation === 'Oui' || r.estimation === 'Pourquoi pas'); }
 
   var api = {
-    ETAPES: ETAPES, CONSEILS_PREMIER_ACHAT: CONSEILS_PREMIER_ACHAT, texteConsentement: texteConsentement,
+    ETAPES: ETAPES, texteConsentement: texteConsentement,
     etapesVisibles: etapesVisibles, questionsVisibles: questionsVisibles, erreurQuestion: erreurQuestion,
-    valider: valider, resumer: resumer, demandeEstimation: demandeEstimation, emailValide: emailValide, nettoyer: nettoyer
+    valider: valider, resumer: resumer, demandeEstimation: demandeEstimation, emailValide: emailValide, nettoyer: nettoyer, euros: euros
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.FormulaireQuestions = api;
