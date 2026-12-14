@@ -706,10 +706,17 @@ details[open] summary .chevron { transform: rotate(90deg); }
     if (document.body) document.body.style.display = 'block';
   }
 
+  // Lien reçu par e-mail : « #acquereurs » ou « #acquereurs/<identifiant> ». Retenu en mémoire et retiré de l'adresse.
+  const lienDirect = /^#acquereurs(?:\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}))?$/.exec(window.location.hash);
+  if (lienDirect) {
+    window._lienDirect = { id: lienDirect[1] || null };
+    history.replaceState(null, '', window.location.pathname + window.location.search);
+  }
+
   function denied() {
     if (resolved) return;
     resolved = true;
-    window.location.replace('/login.html');
+    window.location.replace('/login.html' + (lienDirect ? '?next=' + encodeURIComponent('/app.html' + lienDirect[0]) : ''));
   }
 
   function modeLectureSeule() {
@@ -720,7 +727,7 @@ details[open] summary .chevron { transform: rotate(90deg); }
       if (banner) banner.hidden = false;
       const imp = document.getElementById('import-annonce-btn');
       if (imp) imp.disabled = true;
-      try { goToStep(6); } catch (e) { /* page de départ par défaut */ }
+      try { if (!lienDirect) goToStep(6); } catch (e) { /* page de départ par défaut */ }
     };
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', apply);
@@ -2086,6 +2093,8 @@ details[open] summary .chevron { transform: rotate(90deg); }
 #acq-reception .acq-rec-texte,#acq-reception .acq-rec-filtre{font-size:13px;background:var(--light);border:1px solid var(--border);border-radius:6px;padding:4px 8px;overflow-wrap:anywhere;user-select:all}
 #acq-reception .acq-rec-dernier,#acq-reception .acq-info{font-size:13px;margin-top:6px;overflow-wrap:anywhere}
 #acq-reception .acq-info-lib{color:var(--muted)}
+#acq-reception .acq-rec-ligne{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+#acq-reception .acq-rec-ok{font-size:14px;font-weight:600}
 #acq-reception .acq-rec-confirm{border-top:1px solid var(--border);margin-top:10px;padding-top:4px}
 #acq-reception .acq-rec-alerte{font-size:13px;font-weight:600;color:#b54708;background:#fffaeb;border-radius:6px;padding:6px 10px;margin:8px 0}
 #acq-reception .acq-rec-note{font-size:13px;color:var(--muted);margin:8px 0}
@@ -8298,8 +8307,13 @@ function _acqMonterReception() {
 function ouvrirMesAcquereurs() {
   var e = _acqMonter();
   var r = _acqMonterReception();
-  if (r) r.ouvrir();
-  if (e) e.ouvrir();
+  var cible = window._lienDirect && window._lienDirect.id;
+  window._lienDirect = null;
+  if (e && cible) e.viser(cible);
+  var pret = r ? r.ouvrir() : null;
+  // Arrivée sur une fiche précise : le bloc du dessus est chargé d'abord, pour qu'elle reste à l'écran.
+  if (e && cible) Promise.resolve(pret).then(e.ouvrir, e.ouvrir);
+  else if (e) e.ouvrir();
 }
 (function () {
   var a = window.privencyAuth;
@@ -8310,6 +8324,10 @@ function ouvrirMesAcquereurs() {
     if (_acqReception) _acqReception.surSession(uid);
   });
 })();
+</script>
+<script>
+// Lien reçu par e-mail : ouvre « Mes acquéreurs » (la lecture n'aboutit qu'avec la session du compte).
+if (window._lienDirect) goToStep(11);
 </script>
 <script src="/aide-flottante.js"></script>
 </body>
