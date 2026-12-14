@@ -54,7 +54,7 @@ async function ouvrir(c, opts = {}) {
   const ecran = dom.window.AcquereursEcran.monter({
     racine: dom.window.document.getElementById('r'), getClient: () => client, getUserId: async () => A,
     creerLien: async id => { liens.push(id); if (opts.erreurLien) throw new Error(opts.erreurLien); return { url: LIEN }; },
-    getAgent: async () => opts.agent || { prenom: 'Alex', nom: 'Conseil', tel: '06 00 00 00 01' },
+    getAgent: async () => opts.agent || { prenom: 'Alex', nom: 'Conseil', tel: '0600000001', reseau: 'Réseau Test' },
     ouvrirGmail: u => { gmail.push(u); return opts.gmailBloque ? false : true; },
     ouvrirUrl: u => urls.push(u)
   });
@@ -95,7 +95,7 @@ const mailDe = u => { const p = new URL(u).searchParams; return { a: p.get('to')
       'Merci pour notre échange. Notre visite est prévue le mardi 15 décembre à 14h30 pour le bien vu sur SeLoger (réf. REF-1234).',
       'Pour la préparer et mieux comprendre vos besoins, pouvez-vous remplir ce formulaire ? Il prend quelques minutes : ' + LIEN,
       'À la fin, vous choisissez si vous souhaitez recevoir mes prochains messages.',
-      'À bientôt,', 'Alex Conseil - 06 00 00 00 01'].join('\n'), 'mail A à l\'identique');
+      'À bientôt,', 'Alex Conseil', 'Conseiller Réseau Test', '06 00 00 00 01'].join('\n'), 'mail A à l\'identique');
     ok(/Mail envoyé \?/.test(s.texte()) && s.ecritures.length === 0, '« Mail envoyé ? » : rien n\'est noté avant la réponse');
     await s.cliquer('Oui, envoyé');
     const e = s.ecritures[0];
@@ -116,7 +116,7 @@ const mailDe = u => { const p = new URL(u).searchParams; return { a: p.get('to')
       'Merci pour notre échange au sujet du bien vu sur SeLoger (réf. REF-1234).',
       'Ce formulaire me servira à mieux comprendre vos besoins, vos envies et votre projet, pour vous proposer des biens qui vous correspondent : ' + LIEN,
       'À la fin, vous choisissez si vous souhaitez recevoir mes prochains messages.',
-      'À bientôt,', 'Alex Conseil - 06 00 00 00 01'].join('\n'), 'mail B à l\'identique (joint, pas de visite)');
+      'À bientôt,', 'Alex Conseil', 'Conseiller Réseau Test', '06 00 00 00 01'].join('\n'), 'mail B à l\'identique (joint, pas de visite)');
     await s.cliquer('Non');
     ok(s.ecritures.length === 0, '« Mail envoyé ? Non » : rien n\'est noté');
   }
@@ -129,7 +129,7 @@ const mailDe = u => { const p = new URL(u).searchParams; return { a: p.get('to')
       'Vous pouvez me rappeler au 06 00 00 00 01 pour fixer une visite.',
       'Ce formulaire m’aidera aussi à mieux comprendre votre projet : ' + LIEN,
       'À la fin, vous choisissez si vous souhaitez recevoir mes prochains messages.',
-      'À bientôt,', 'Alex Conseil'].join('\n'), 'mail C à l\'identique (pas joint)');
+      'À bientôt,', 'Alex Conseil', 'Conseiller Réseau Test', '06 00 00 00 01'].join('\n'), 'mail C à l\'identique (pas joint)');
     ok(s.urls.length === 1 && s.urls[0].startsWith('mailto:camille@example.test?subject='), 'Gmail bloqué : repli sur mailto');
     await s.cliquer('Oui, envoyé');
     ok(s.ecritures[0].valeurs.type_mail === 'C' && s.ecritures[0].valeurs.joint_au_telephone === false && s.ecritures[0].valeurs.visite_fixee === null, 'noté : pas joint');
@@ -229,9 +229,21 @@ const mailDe = u => { const p = new URL(u).searchParams; return { a: p.get('to')
     ok(/abonnement n'est plus actif/.test(s.texte()) && s.gmail.length === 0, 'lien refusé : message, aucun mail préparé');
   }
   {
-    const s = await ouvrir(contact(), { agent: { prenom: 'Alex', nom: 'Conseil', tel: '' } });
+    const s = await ouvrir(contact(), { agent: { prenom: '', nom: '', tel: '0600000001' } });
     await s.cliquer('Contacter'); await s.cliquer('Non');
-    ok(/Ajoutez votre nom et votre téléphone/.test(s.texte()), 'profil sans téléphone : on le demande');
+    ok(/Ajoutez votre nom dans votre profil/.test(s.texte()), 'profil sans nom : on le demande');
+  }
+  {
+    const s = await ouvrir(contact(), { agent: { prenom: 'Alex', nom: 'Conseil', tel: '', reseau: 'Réseau Test' } });
+    for (const x of ['Contacter', 'Oui', 'Non', 'Oui, préparer le mail', 'Ouvrir dans Gmail']) await s.cliquer(x);
+    ok(mailDe(s.gmail[0]).corps.endsWith('À bientôt,\nAlex Conseil\nConseiller Réseau Test'), 'sans téléphone, mail B : la ligne est sautée, aucune ligne vide');
+    await s.cliquer('Non'); await s.cliquer('Contacter'); await s.cliquer('Non');
+    ok(/Ajoutez votre téléphone dans votre profil/.test(s.texte()), 'sans téléphone, mail C : on le demande, pas de phrase « rappeler au » vide');
+  }
+  {
+    const s = await ouvrir(contact(), { agent: { prenom: 'Alex', nom: 'Conseil', tel: '+33 6 85 68 46 13', reseau: '' } });
+    await s.cliquer('Contacter'); await s.cliquer('Non'); await s.cliquer('Ouvrir dans Gmail');
+    ok(mailDe(s.gmail[0]).corps.endsWith('À bientôt,\nAlex Conseil\n06 85 68 46 13') && !/Conseiller/.test(mailDe(s.gmail[0]).corps), 'sans réseau : pas de ligne inventée ; numéro +33 écrit par paires');
   }
   {
     const s = await ouvrir(contact(), { panne: q => q.table === 'suivi_contacts' });

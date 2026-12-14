@@ -8266,12 +8266,12 @@ function _acqMonter() {
   });
   return _acqEcran;
 }
-// Nom et téléphone qui signent les mails préparés par le bouton « Contacter ».
+// Nom, réseau et téléphone qui signent les mails préparés par le bouton « Contacter ».
 async function _acqAgent() {
   var s = await window.privencyAuth.auth.getSession();
   var u = s && s.data && s.data.session && s.data.session.user;
   if (!u) throw new Error('Reconnectez-vous.');
-  var r = await window.privencyAuth.from('agent_profiles').select('prenom, nom, tel').eq('user_id', u.id).maybeSingle();
+  var r = await window.privencyAuth.from('agent_profiles').select('prenom, nom, tel, reseau').eq('user_id', u.id).maybeSingle();
   if (r.error) throw new Error('Votre profil n\'a pas pu être lu. Réessayez.');
   return r.data || {};
 }

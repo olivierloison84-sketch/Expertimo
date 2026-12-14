@@ -32,12 +32,23 @@
     return (p ? 'le bien vu sur ' + p : 'le bien qui vous intéresse') + (r ? ' (réf. ' + r + ')' : '');
   }
 
+  // Numéro français écrit par paires (« 06 85 68 46 13 ») ; tout autre numéro reste tel que saisi.
+  function telPaires(v) {
+    var n = v.replace(/[\s.\-()]/g, '').replace(/^(\+33|0033)0?/, '0');
+    return /^0\d{9}$/.test(n) ? n.match(/\d\d/g).join(' ') : v;
+  }
+  // Signature : nom, réseau du profil, téléphone. Une information absente n'a pas de ligne (rien n'est inventé).
+  function signature(nom, reseau, tel) {
+    return [nom, reseau ? 'Conseiller ' + reseau : '', tel ? telPaires(tel) : ''].filter(Boolean).join('\n');
+  }
+
   // Textes validés (parcours du 10/12/2026). type : 'A' visite fixée, 'B' sans visite, 'C' pas joint.
   function composer(type, d) {
     var prenom = propre(d.prenom, 60);
     var bonjour = prenom ? 'Bonjour ' + prenom + ',' : 'Bonjour,';
     var bien = leBien(d.portail, d.reference);
     var nom = propre(d.agentNom, 120), tel = propre(d.agentTel, 30);
+    var signe = signature(nom, propre(d.agentReseau, 80), tel);
     var fin = 'À la fin, vous choisissez si vous souhaitez recevoir mes prochains messages.';
     if (type === 'A') {
       var jour = dateFr(d.date), heure = jour ? heureFr(d.heure) : '';
@@ -47,7 +58,7 @@
           ? 'Notre visite est prévue le ' + jour + (heure ? ' à ' + heure : '') + ' pour ' + bien + '.'
           : 'Notre visite concernera ' + bien + '.'),
         'Pour la préparer et mieux comprendre vos besoins, pouvez-vous remplir ce formulaire ? Il prend quelques minutes : ' + d.lien,
-        fin, 'À bientôt,', nom + ' - ' + tel
+        fin, 'À bientôt,', signe
       ].join('\n') };
     }
     if (type === 'B') {
@@ -55,15 +66,15 @@
         bonjour,
         'Merci pour notre échange au sujet ' + bien.replace(/^le /, 'du ') + '.',
         'Ce formulaire me servira à mieux comprendre vos besoins, vos envies et votre projet, pour vous proposer des biens qui vous correspondent : ' + d.lien,
-        fin, 'À bientôt,', nom + ' - ' + tel
+        fin, 'À bientôt,', signe
       ].join('\n') };
     }
     return { objet: 'J’ai essayé de vous joindre', corps: [
       bonjour,
       'Vous avez demandé des informations sur ' + bien + '. J’ai essayé de vous appeler, sans succès.',
-      'Vous pouvez me rappeler au ' + tel + ' pour fixer une visite.',
+      'Vous pouvez me rappeler au ' + telPaires(tel) + ' pour fixer une visite.',
       'Ce formulaire m’aidera aussi à mieux comprendre votre projet : ' + d.lien,
-      fin, 'À bientôt,', nom
+      fin, 'À bientôt,', signe
     ].join('\n') };
   }
 
@@ -123,7 +134,7 @@
   /* options :
    *   doc, contact, email (valide ou null), tel (valide ou null), demande ({portail, reference}),
    *   dernierEnvoi ({type_mail, envoye_le} ou null)
-   *   creerLien(id) -> {url} ; getAgent() -> {prenom, nom, tel}
+   *   creerLien(id) -> {url} ; getAgent() -> {prenom, nom, tel, reseau}
    *   noter(ligne) -> promesse ; fermerFiche() -> promesse
    *   ouvrirGmail(url) -> false si la fenêtre n'a pas pu s'ouvrir ; ouvrirUrl(url) ; formatDate(v)
    */
@@ -237,10 +248,12 @@
       ]).then(function (r) {
         if (zone.firstChild !== etape) return;
         var agent = r[0] || {}, nom = propre((agent.prenom || '') + ' ' + (agent.nom || ''), 120), tel = propre(agent.tel, 30);
-        if (!nom || !tel) throw new Error('Ajoutez votre nom et votre téléphone dans votre profil : ils signent le mail.');
+        if (!nom) throw new Error('Ajoutez votre nom dans votre profil : il signe le mail.');
+        // le mail « j’ai essayé de vous joindre » demande de rappeler : sans numéro, il n'a pas de sens
+        if (type === 'C' && !tel) throw new Error('Ajoutez votre téléphone dans votre profil : ce mail propose de vous rappeler.');
         var mail = composer(type, {
           prenom: c.prenom, portail: o.demande.portail, reference: o.demande.reference,
-          date: choix.date, heure: choix.heure, lien: r[1].url, agentNom: nom, agentTel: tel
+          date: choix.date, heure: choix.heure, lien: r[1].url, agentNom: nom, agentTel: tel, agentReseau: agent.reseau
         });
         pret(type, mail);
       }).catch(function (e) {
