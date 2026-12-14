@@ -111,7 +111,13 @@
       i.addEventListener('change', function () {
         if (multi) {
           var l = (reponses[q.id] || []).filter(function (x) { return x !== o; });
-          if (i.checked) l.push(o);
+          if (i.checked) {
+            (q.exclusifs || []).forEach(function (p) {
+              var autre = p[0] === o ? p[1] : p[1] === o ? p[0] : null;
+              if (autre) l = l.filter(function (x) { return x !== autre; });
+            });
+            l.push(o);
+          }
           reponses[q.id] = l;
         } else reponses[q.id] = o;
         erreur = '';
