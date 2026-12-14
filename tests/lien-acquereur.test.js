@@ -131,6 +131,10 @@ const PROD = 'https://app.privency.fr/app.html#acquereurs';
   ok(!politique.includes('Note pour Olivier'), 'politique : aucune note interne sur la page publique');
   ok(section.includes('conservées au maximum 3 ans après le dernier contact avec votre conseiller, puis supprimées'), 'politique : durée de conservation annoncée (effacement automatique : lot SQL 15 à activer)');
 
+  ok(!politique.includes('olivier.loison@'), 'politique : une seule adresse de contact, contact@privency.fr');
+  ok(politique.includes('<strong>Resend</strong>') && !politique.includes('les transferts de données sont encadrés'), 'politique : Resend listé, pas d\'affirmation générale sur les transferts');
+  ok(section.includes('sauf si vous êtes devenu client') && politique.includes('sauf pour les personnes devenues clientes'), 'politique : exception des clients annoncée aux deux endroits');
+
   console.log(echecs ? echecs + ' échec(s)' : 'Tout passe.');
   process.exit(echecs ? 1 : 0);
 })().catch(e => { console.error('ERREUR', e); process.exit(1); });
