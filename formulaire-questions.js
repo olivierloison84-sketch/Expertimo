@@ -140,7 +140,7 @@
     return n >= 1000 && n <= 100000000 ? n : null;
   }
   function euros(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0') + '\u00a0€'; }
-  // Numéro français écrit par paires (« 06 85 68 46 13 »), aussi pour un +33 ; tout autre numéro reste tel que saisi.
+  // Numéro français écrit par paires (« 06 12 34 56 78 »), aussi pour un +33 ; tout autre numéro reste tel que saisi.
   function telPaires(v) {
     if (typeof v !== 'string') return '';
     var n = v.replace(/[\s.\-()]/g, '').replace(/^(\+33|0033)0?/, '0');

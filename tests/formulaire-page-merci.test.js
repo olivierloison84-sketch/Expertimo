@@ -15,12 +15,12 @@ const attendre = async () => { for (let i = 0; i < 20; i++) await new Promise(r 
 // ── la fonction partagée
 const Q = require('../formulaire-questions.js');
 const cas = {
-  '0685684613': '06 85 68 46 13', '06 85 68 46 13': '06 85 68 46 13', '06.85.68.46.13': '06 85 68 46 13',
-  '+33685684613': '06 85 68 46 13', '+33 6 85 68 46 13': '06 85 68 46 13', '0033685684613': '06 85 68 46 13',
-  '': '', '06 85 68': '06 85 68', '+44 20 7946 0958': '+44 20 7946 0958', '012345678901': '012345678901'
+  '0612345678': '06 12 34 56 78', '06 12 34 56 78': '06 12 34 56 78', '06.12.34.56.78': '06 12 34 56 78',
+  '+33612345678': '06 12 34 56 78', '+33 6 12 34 56 78': '06 12 34 56 78', '0033612345678': '06 12 34 56 78',
+  '': '', '06 12 34': '06 12 34', '+44 20 7946 0958': '+44 20 7946 0958', '012345678901': '012345678901'
 };
 for (const [entree, attendu] of Object.entries(cas)) ok(Q.telPaires(entree) === attendu, 'telPaires(« ' + entree + ' ») = « ' + attendu + ' »');
-ok(Q.telPaires(null) === '' && Q.telPaires(undefined) === '' && Q.telPaires(685684613) === '', 'telPaires : une valeur qui n\'est pas du texte donne du vide, sans erreur');
+ok(Q.telPaires(null) === '' && Q.telPaires(undefined) === '' && Q.telPaires(612345678) === '', 'telPaires : une valeur qui n\'est pas du texte donne du vide, sans erreur');
 
 function ouvrir(reponsesApi, corpsEnvoi) {
   const dom = new JSDOM(html.replace(/<script src[^>]*><\/script>/g, ''), {
@@ -39,7 +39,7 @@ function ouvrir(reponsesApi, corpsEnvoi) {
 }
 
 (async () => {
-  const agent = { prenom: 'Alex', nom: 'Conseil', reseau: 'Réseau Test', secteur: 'Ville-Test', tel: '0685684613', email: 'alex@example.test', couleur: null, photo: null };
+  const agent = { prenom: 'Alex', nom: 'Conseil', reseau: 'Réseau Test', secteur: 'Ville-Test', tel: '0612345678', email: 'alex@example.test', couleur: null, photo: null };
 
   // ── formulaire ouvert : l'en-tête
   const ouvert = { status: 200, corps: {
@@ -49,8 +49,8 @@ function ouvrir(reponsesApi, corpsEnvoi) {
   await attendre();
   const d = w.document;
   const lien = d.querySelector('a.tel');
-  ok(lien && lien.textContent === '06 85 68 46 13', 'en-tête : le numéro de l\'agent est écrit par paires');
-  ok(lien && lien.getAttribute('href') === 'tel:0685684613', 'en-tête : le lien « tel: » garde les chiffres, sans espace');
+  ok(lien && lien.textContent === '06 12 34 56 78', 'en-tête : le numéro de l\'agent est écrit par paires');
+  ok(lien && lien.getAttribute('href') === 'tel:0612345678', 'en-tête : le lien « tel: » garde les chiffres, sans espace');
 
   // ── remplissage jusqu'à « Merci » : Appartement + Maison cochés, secteur 92, budget
   const envois = [];
@@ -80,23 +80,23 @@ function ouvrir(reponsesApi, corpsEnvoi) {
   const pastilles = [...d2.querySelectorAll('.recap span')].map(s => s.textContent);
   ok(pastilles.length >= 2 && pastilles[0] === 'Maison ou Appartement' && pastilles[1] === '92', 'pastilles : « Maison ou Appartement », « 92 » (' + pastilles.join(' | ') + ')');
   ok(/Maison ou Appartement 92 250.000.€/.test(texte) && !/Appartement92/.test(texte), 'texte copié : un espace sépare les pastilles');
-  ok(/Appelez-moi : 06 85 68 46 13/.test(texte), '« Merci » : le numéro est écrit par paires');
-  const lienMerci = [...d2.querySelectorAll('.thanks a')].find(a => a.getAttribute('href') === 'tel:0685684613');
+  ok(/Appelez-moi : 06 12 34 56 78/.test(texte), '« Merci » : le numéro est écrit par paires');
+  const lienMerci = [...d2.querySelectorAll('.thanks a')].find(a => a.getAttribute('href') === 'tel:0612345678');
   ok(!!lienMerci, '« Merci » : le lien « tel: » garde les chiffres');
   ok(/À très vite, Alex$/.test((d2.querySelector('.sign') || {}).textContent || ''), '« Merci » : la signature reste « À très vite, <prénom> »');
 
   // ── lien expiré : le numéro de l'agent y est aussi par paires
   const perime = ouvrir({ status: 410, corps: { code: 'expire', agent } });
   await attendre();
-  ok(/Alex Conseil : 06 85 68 46 13/.test(perime.document.querySelector('.thanks').textContent), 'lien expiré : numéro par paires');
+  ok(/Alex Conseil : 06 12 34 56 78/.test(perime.document.querySelector('.thanks').textContent), 'lien expiré : numéro par paires');
 
   // ── numéro de l'agent absent ou incomplet : rien n'est inventé
   const sans = ouvrir({ status: 200, corps: Object.assign({}, ouvert.corps, { agent: Object.assign({}, agent, { tel: '' }) }) });
   await attendre();
   ok(!sans.document.querySelector('a.tel'), 'sans numéro : pas de lien de téléphone');
-  const court = ouvrir({ status: 200, corps: Object.assign({}, ouvert.corps, { agent: Object.assign({}, agent, { tel: '06 85 68' }) }) });
+  const court = ouvrir({ status: 200, corps: Object.assign({}, ouvert.corps, { agent: Object.assign({}, agent, { tel: '06 12 34' }) }) });
   await attendre();
-  ok(court.document.querySelector('a.tel').textContent === '06 85 68', 'numéro incomplet : affiché tel quel');
+  ok(court.document.querySelector('a.tel').textContent === '06 12 34', 'numéro incomplet : affiché tel quel');
 
   console.log(echecs ? '\n' + echecs + ' échec(s).' : '\nTous les tests passent.');
   process.exit(echecs ? 1 : 0);
