@@ -250,6 +250,19 @@ const mailDe = u => { const p = new URL(u).searchParams; return { a: p.get('to')
     for (const b of ['Contacter', 'Non', 'Ouvrir dans Gmail', 'Oui, envoyé']) await s.cliquer(b);
     ok(/n’a pas pu être noté/.test(s.texte()) && /Réessayer/.test(s.texte()), 'enregistrement raté : on peut réessayer');
   }
+  // ───── numéro par paires : fonction partagée de formulaire-questions.js, avec repli ─────
+  {
+    const mail = Object.assign({ prenom: 'Camille', lien: LIEN, agentNom: 'Alex Conseil', agentTel: '0685684613', agentReseau: 'Réseau Test' });
+    const avec = new JSDOM('<body></body>', { runScripts: 'outside-only' }).window;
+    sources.slice(0, 2).forEach(s => avec.eval(s));
+    const corps = avec.ContacterAcquereur.composer('C', mail).corps;
+    ok(/rappeler au 06 85 68 46 13 pour/.test(corps) && corps.endsWith('Conseiller Réseau Test\n06 85 68 46 13'), 'mail C : phrase « rappeler au » et signature utilisent la fonction partagée');
+    ok(!/function telPaires\([^)]*\) \{\s*var n = /.test(sources[1]), 'contacter-acquereur.js ne garde pas sa propre copie de telPaires');
+    const sans = new JSDOM('<body></body>', { runScripts: 'outside-only' }).window;
+    sans.eval(sources[1]);   // sans formulaire-questions.js : repli
+    const repli = sans.ContacterAcquereur.composer('C', mail).corps;
+    ok(/rappeler au 0685684613 pour/.test(repli) && repli.endsWith('0685684613'), 'sans la fonction partagée : le numéro reste tel que saisi, le mail se prépare quand même');
+  }
   // ───── câblage ─────
   ok(/<script src="\/contacter-acquereur\.js"><\/script>/.test(app) && /getAgent: _acqAgent/.test(app), 'chargé et branché dans app.html');
   const code = sources[1];

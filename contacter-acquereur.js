@@ -32,10 +32,11 @@
     return (p ? 'le bien vu sur ' + p : 'le bien qui vous intéresse') + (r ? ' (réf. ' + r + ')' : '');
   }
 
-  // Numéro français écrit par paires (« 06 85 68 46 13 ») ; tout autre numéro reste tel que saisi.
+  // Numéro français écrit par paires (« 06 85 68 46 13 ») : la fonction est celle de formulaire-questions.js, chargé avant
+  // ce fichier. Si elle manquait, le numéro resterait tel que saisi (le mail se prépare quand même).
   function telPaires(v) {
-    var n = v.replace(/[\s.\-()]/g, '').replace(/^(\+33|0033)0?/, '0');
-    return /^0\d{9}$/.test(n) ? n.match(/\d\d/g).join(' ') : v;
+    var Q = root.FormulaireQuestions;
+    return Q && typeof Q.telPaires === 'function' ? Q.telPaires(v) : v;
   }
   // Signature : nom, réseau du profil, téléphone. Une information absente n'a pas de ligne (rien n'est inventé).
   function signature(nom, reseau, tel) {
