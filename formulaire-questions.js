@@ -140,6 +140,13 @@
     return n >= 1000 && n <= 100000000 ? n : null;
   }
   function euros(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0') + '\u00a0€'; }
+  // Numéro français écrit par paires (« 06 85 68 46 13 »), aussi pour un +33 ; tout autre numéro reste tel que saisi.
+  function telPaires(v) {
+    if (typeof v !== 'string') return '';
+    var n = v.replace(/[\s.\-()]/g, '').replace(/^(\+33|0033)0?/, '0');
+    return /^0\d{9}$/.test(n) ? n.match(/\d\d/g).join(' ') : v;
+  }
+
   function dateFrancaise(v) { return v.split('-').reverse().join('/'); }
 
   // Message d'erreur d'une question obligatoire ou mal remplie, ou null.
@@ -230,7 +237,7 @@
   var api = {
     ETAPES: ETAPES, texteConsentement: texteConsentement,
     etapesVisibles: etapesVisibles, questionsVisibles: questionsVisibles, erreurQuestion: erreurQuestion,
-    valider: valider, resumer: resumer, demandeEstimation: demandeEstimation, emailValide: emailValide, nettoyer: nettoyer, euros: euros
+    valider: valider, resumer: resumer, demandeEstimation: demandeEstimation, emailValide: emailValide, nettoyer: nettoyer, euros: euros, telPaires: telPaires
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.FormulaireQuestions = api;
