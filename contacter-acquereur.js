@@ -32,7 +32,7 @@
     return (p ? 'le bien vu sur ' + p : 'le bien qui vous intéresse') + (r ? ' (réf. ' + r + ')' : '');
   }
 
-  // Numéro français écrit par paires (« 06 85 68 46 13 ») : la fonction est celle de formulaire-questions.js, chargé avant
+  // Numéro français écrit par paires (« 06 12 34 56 78 ») : la fonction est celle de formulaire-questions.js, chargé avant
   // ce fichier. Si elle manquait, le numéro resterait tel que saisi (le mail se prépare quand même).
   function telPaires(v) {
     var Q = root.FormulaireQuestions;
