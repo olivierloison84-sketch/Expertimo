@@ -26,7 +26,7 @@
   function vider(n) { while (n.firstChild) n.removeChild(n.firstChild); }
   function nomAgent(a) { return ((a.prenom || '') + ' ' + (a.nom || '')).trim() || 'Votre conseiller'; }
   function lienTel(tel, classe) {
-    var a = el('a', classe, tel);
+    var a = el('a', classe, Q.telPaires(tel));
     a.href = 'tel:' + tel.replace(/[^\d+]/g, '');
     return a;
   }
@@ -275,7 +275,11 @@
     var points = [r.type ? r.type.join(' ou ') : '', r.secteurs ? r.secteurs.slice(0, 40) : '', r.budget ? Q.euros(r.budget) : ''].filter(Boolean);
     if (points.length) {
       var rec = el('div', 'recap');
-      points.forEach(function (x) { rec.appendChild(el('span', null, x)); });
+      // Un espace entre les pastilles : séparées à l'écran par l'écart du CSS, et lisibles dans le texte copié.
+      points.forEach(function (x, i) {
+        if (i) rec.appendChild(doc.createTextNode(' '));
+        rec.appendChild(el('span', null, x));
+      });
       corps.appendChild(rec);
     }
     if (a.tel) { var q = el('p', null, 'Une question d’ici là ? Appelez-moi : '); q.appendChild(lienTel(a.tel)); corps.appendChild(q); }
