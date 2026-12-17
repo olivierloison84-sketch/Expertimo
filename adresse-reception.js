@@ -127,7 +127,7 @@
     var etat;
 
     function neuf() {
-      return { phase: 'repos', jeton: etat ? etat.jeton + 1 : 1, uid: null, adresses: [], dernier: null, confirmation: null, ignores: 0 };
+      return { phase: 'repos', jeton: etat ? etat.jeton + 1 : 1, uid: null, adresses: [], dernier: null, confirmation: null, ignores: 0, configure: false, deplie: false };
     }
     etat = neuf();
 
@@ -222,7 +222,9 @@
       p.appendChild(el('strong', 'acq-rec-demandeuse', c.adresse));
       bloc.appendChild(p);
       bloc.appendChild(el('div', 'acq-rec-alerte', 'Confirmez uniquement si cette adresse est la vôtre.'));
-      if (c.etatLien === 'ok' && c.lien) {
+      if (etat.configure) {
+        // confirmation faite : plus de bouton ni de message sur le lien
+      } else if (c.etatLien === 'ok' && c.lien) {
         var lien = c.lien;   // reste dans cette variable : jamais dans le DOM
         var bo = el('button', 'btn btn-primary btn-sm acq-ouvrir-confirmation', 'Ouvrir la confirmation Gmail');
         bo.type = 'button';
@@ -283,9 +285,21 @@
       if (etat.phase !== 'pret' || etat.adresses.length === 0) return;  // sans adresse active : pas de bloc
       var b = el('div', 'acq-rec');
       b.appendChild(el('h3', 'acq-rec-grand-titre', 'Mon adresse de réception'));
-      sectionAdresses(b);
-      sectionConfirmation(b);
-      sectionModeEmploi(b);
+      if (etat.configure) {
+        var ligne = el('div', 'acq-rec-ligne');
+        ligne.appendChild(el('span', 'acq-rec-ok', 'Réception configurée'));
+        var bascule = el('button', 'btn btn-sm acq-rec-details', etat.deplie ? 'Masquer les détails' : 'Afficher les détails');
+        bascule.type = 'button';
+        bascule.setAttribute('aria-expanded', etat.deplie ? 'true' : 'false');
+        bascule.addEventListener('click', function () { etat.deplie = !etat.deplie; rendre(); racine.querySelector('.acq-rec-details').focus(); });
+        ligne.appendChild(bascule);
+        b.appendChild(ligne);
+      }
+      if (!etat.configure || etat.deplie) {
+        sectionAdresses(b);
+        sectionConfirmation(b);
+        sectionModeEmploi(b);
+      }
       racine.appendChild(b);
     }
 
@@ -297,7 +311,7 @@
 
     async function ouvrir() {
       var jeton = ++etat.jeton;
-      etat.phase = 'chargement'; etat.adresses = []; etat.dernier = null; etat.confirmation = null; etat.ignores = 0;
+      etat.phase = 'chargement'; etat.adresses = []; etat.dernier = null; etat.confirmation = null; etat.ignores = 0; etat.configure = false; etat.deplie = false;
       rendre();
       try {
         var uid = await opts.getUserId();
@@ -311,17 +325,22 @@
         if (!ra || ra.error || !Array.isArray(ra.data)) throw new Error('adresses');
         var adresses = [];
         ra.data.forEach(function (r) { if (r && r.actif === true && texte(r.adresse).trim() && adresses.indexOf(r.adresse) === -1) adresses.push(r.adresse); });
-        var dernier = null, confirmation = null, ignores = 0;
+        var dernier = null, confirmation = null, ignores = 0, configure = false;
         if (adresses.length > 0) {
           var res = await Promise.all([
             client.from('mail_bruts').select('recu_le').eq('agent_user_id', uid)
               .order('recu_le', { ascending: false }).limit(1),
             client.from('mail_bruts').select('expediteur, sujet, corps_texte, recu_le').eq('agent_user_id', uid)
-              .like('erreur', '%' + MARQUEUR + '%').order('recu_le', { ascending: false }).limit(MAX_CONFIRMATIONS)
+              .like('erreur', '%' + MARQUEUR + '%').order('recu_le', { ascending: false }).limit(MAX_CONFIRMATIONS),
+            // Configuration terminée : au moins un mail reçu qui n'est PAS la demande de confirmation de Gmail.
+            client.from('mail_bruts').select('recu_le').eq('agent_user_id', uid)
+              .or('erreur.is.null,erreur.not.like.*' + MARQUEUR + '*').limit(1)
           ]);
           if (jeton !== etat.jeton) return;
           if (!res[0] || res[0].error || !Array.isArray(res[0].data)) throw new Error('dernier');
           if (!res[1] || res[1].error || !Array.isArray(res[1].data)) throw new Error('confirmation');
+          if (!res[2] || res[2].error || !Array.isArray(res[2].data)) throw new Error('configuration');
+          configure = res[2].data.length > 0;
           if (res[0].data.length > 0 && horodatage(res[0].data[0].recu_le)) dernier = res[0].data[0].recu_le;
           var mails = res[1].data.slice(0, MAX_CONFIRMATIONS).sort(function (a, b) { return horodatage(b.recu_le) - horodatage(a.recu_le); });
           for (var i = 0; i < mails.length; i++) {
@@ -331,7 +350,7 @@
           }
           if (confirmation) ignores = 0;
         }
-        etat.adresses = adresses; etat.dernier = dernier; etat.confirmation = confirmation; etat.ignores = ignores;
+        etat.adresses = adresses; etat.dernier = dernier; etat.confirmation = confirmation; etat.ignores = ignores; etat.configure = configure;
         etat.phase = 'pret';
         rendre();
         signaler(adresses.length > 0);

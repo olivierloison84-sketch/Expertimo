@@ -163,7 +163,8 @@ const taper = (dom, d, v) => { const i = d.querySelector('.acq-recherche'); i.va
     ok(ecran.enMemoire() === 2500, 'les 2500 contacts sont tous chargés (page serveur de 700)');
     ok(/2500 contacts/.test(d.querySelector('.acq-compteur').textContent), 'compteur total exact');
     ok(d.querySelectorAll('.acq-item').length === 50, '50 contacts affichés au départ');
-    ok(client.journal.every(j => j.eqs.agent_user_id === A), 'chaque requête filtre sur agent_user_id');
+    // formulaires_acquereur n'a pas de colonne agent : la base filtre par ses règles d'accès, l'écran par contact.
+    ok(client.journal.every(j => j.table === 'formulaires_acquereur' || j.eqs.agent_user_id === A), 'chaque requête filtre sur agent_user_id');
     ok(client.journal.every(j => j.ordre === 'id'), 'ordre stable et unique (id) sur chaque page');
     ok(client.journal.filter(j => j.table === 'demandes').every(j => Object.keys(j.eqs).join() === 'agent_user_id'), 'demandes filtrées par agent_user_id seul (aucun identifiant de contact dans la requête)');
     const reqDem = client.journal.filter(j => j.table === 'demandes');
