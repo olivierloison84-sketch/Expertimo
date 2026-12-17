@@ -315,6 +315,7 @@
       ligneInfo(detail, 'Désinscrit le', formatDate(c.desinscrit_at));
       if (!c.desinscrit_at) ligneInfo(detail, 'Accepte vos e-mails depuis le', formatDate(c.consentement_at));
 
+      rendreRelation(f);
       rendreFormulaire(f);
 
       detail.appendChild(el('h4', 'acq-sous-titre', 'Demandes (' + f.demandes.length + ')'));
@@ -329,6 +330,46 @@
         if (texte(d.message).trim()) bloc.appendChild(el('div', 'acq-demande-msg', texte(d.message)));
         detail.appendChild(bloc);
       });
+    }
+
+    // Relation avec le contact : une fiche « signé » ou « client » n'est jamais effacée automatiquement après 3 ans.
+    function rendreRelation(f) {
+      var c = f.contact;
+      if (typeof opts.changerStatut !== 'function' || c.desinscrit_at || c.statut === 'desinscrit') return;
+      var marque = c.statut === 'signe' || c.statut === 'client';
+      detail.appendChild(el('h4', 'acq-sous-titre', 'Relation'));
+      if (marque) ligneInfo(detail, 'Statut', c.statut === 'client' ? 'Client' : 'Signé');
+      var zone = el('div', 'acq-form-lien');
+      var message = el('div', 'acq-form-msg');
+      message.setAttribute('role', 'status');
+      var choix = marque ? [['en_suivi', 'Retirer le marquage']]
+        : [['client', 'Marquer comme client'], ['signe', 'Marquer comme signé']];
+      var tous = [];
+      choix.forEach(function (ch) {
+        var bt = el('button', 'btn btn-sm acq-copier', ch[1]);
+        bt.type = 'button';
+        tous.push(bt);
+        bt.addEventListener('click', function () {
+          var jeton = etat.jeton;
+          tous.forEach(function (x) { x.disabled = true; });
+          message.textContent = 'Enregistrement…';
+          Promise.resolve().then(function () { return opts.changerStatut(c.id, ch[0]); }).then(function () {
+            if (jeton !== etat.jeton) return;
+            c.statut = ch[0];
+            rendre();
+          }).catch(function (e) {
+            if (jeton !== etat.jeton) return;
+            tous.forEach(function (x) { x.disabled = false; });
+            message.textContent = (e && e.message) || 'La fiche n\'a pas pu être modifiée.';
+          });
+        });
+        zone.appendChild(bt);
+      });
+      zone.appendChild(el('div', 'acq-form-msg', marque
+        ? 'Cette fiche n\'est jamais effacée automatiquement.'
+        : 'Une fiche signée ou cliente n\'est jamais effacée automatiquement (les autres le sont 3 ans après le dernier contact).'));
+      zone.appendChild(message);
+      detail.appendChild(zone);
     }
 
     // Réponses au formulaire (texte écrit par une personne extérieure : textContent uniquement) et lien à envoyer.
