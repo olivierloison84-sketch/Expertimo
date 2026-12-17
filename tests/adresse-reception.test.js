@@ -30,28 +30,35 @@ const mail = (agent, o) => Object.assign({ id: uuid(), agent_user_id: agent, rec
   sujet: 'Sujet', corps_texte: 'corps', corps_html: '<b>HTML-SECRET</b>', message_brut: 'BRUT-SECRET' }, o);
 const confirmation = (agent, o) => mail(agent, Object.assign({ erreur: 'confirmation_transfert_gmail', expediteur: EXP_GMAIL, sujet: SUJET_FR, corps_texte: CORPS(LIEN) }, o));
 
-// faux Supabase : eq / like / order / limit, projection des colonnes demandées
+// faux Supabase : eq / like / or / order / limit, projection des colonnes demandées
 function fauxClient(tables, opts) {
   opts = opts || {};
   const journal = [];
   return {
     journal,
     from(table) {
-      const q = { table, cols: '', eqs: {}, like: null, ordre: null, asc: true, limite: null, plage: null };
+      const q = { table, cols: '', eqs: {}, ou: null, like: null, ordre: null, asc: true, limite: null, plage: null };
       const api = {
         select(c) { q.cols = c; return api; },
         eq(c, v) { q.eqs[c] = v; return api; },
         like(c, p) { q.like = [c, p]; return api; },
+        or(f) { q.ou = f; return api; },
         order(c, o) { q.ordre = c; q.asc = !(o && o.ascending === false); return api; },
         limit(n) { q.limite = n; return api; },
         range(a, b) { q.plage = [a, b]; return api; },
         then(res, rej) {
-          journal.push({ table, cols: q.cols, eqs: Object.assign({}, q.eqs), like: q.like, ordre: q.ordre, asc: q.asc, limite: q.limite });
+          journal.push({ table, cols: q.cols, eqs: Object.assign({}, q.eqs), like: q.like, ou: q.ou, ordre: q.ordre, asc: q.asc, limite: q.limite });
           const p = (async () => {
             if (opts.erreur && opts.erreur(table, q)) return { data: null, error: { message: 'boom' } };
             if (opts.attente) await opts.attente(table, q);
             let rows = (tables[table] || []).filter(r => Object.keys(q.eqs).every(k => r[k] === q.eqs[k]));
             if (q.like) rows = rows.filter(r => String(r[q.like[0]] || '').includes(q.like[1].replace(/%/g, '')));
+            if (q.ou) {
+              // seule forme utilisée : « colonne vide, ou ne contenant pas le marqueur »
+              const m = /^(\w+)\.is\.null,\1\.not\.like\.\*(\w+)\*$/.exec(q.ou);
+              if (!m) return { data: null, error: { message: 'filtre inconnu' } };
+              rows = rows.filter(r => r[m[1]] == null || !String(r[m[1]]).includes(m[2]));
+            }
             if (q.ordre) rows = rows.slice().sort((x, y) => (x[q.ordre] < y[q.ordre] ? -1 : x[q.ordre] > y[q.ordre] ? 1 : 0) * (q.asc ? 1 : -1));
             if (q.plage) rows = rows.slice(q.plage[0], q.plage[1] + 1);
             if (q.limite != null && !opts.ignorerLimite) rows = rows.slice(0, q.limite);
@@ -89,6 +96,8 @@ async function monter(tables, o) {
   return api;
 }
 const texteDe = (d) => d.getElementById('rec').textContent;
+// bloc replié (réception configurée) : ouvre les détails
+const deplier = (s) => s.d.querySelector('.acq-rec-details').click();
 const attributs = (d) => [...d.querySelectorAll('*')].flatMap(e => [...e.attributes].map(a => a.name + '=' + a.value)).join(' | ');
 const contact = (agent, o) => Object.assign({ id: uuid(), agent_user_id: agent, prenom: 'Test', nom: 'Contact', telephone: null, telephone_normalise: null,
   email: null, ville: null, source_portail: null, bien_reference: null, cree_le: '2026-01-01T10:00:00Z', desinscrit_at: null }, o);
@@ -145,14 +154,16 @@ const contact = (agent, o) => Object.assign({ id: uuid(), agent_user_id: agent, 
     const t = { mail_adresses: [adr(A, 'b-agent1@in.example.test'), adr(A, 'a-agent2@in.example.test'), adr(A, 'vieille@in.example.test', false), adr(B, 'autre@in.example.test')],
       mail_bruts: [mail(A, { recu_le: '2026-02-01T08:00:00Z' }), mail(A, { recu_le: '2026-03-05T14:30:00Z' }), mail(B, { recu_le: '2027-01-01T00:00:00Z' })], acquereurs: [], demandes: [] };
     const s = await monter(t);
+    deplier(s);
     const txt = texteDe(s.d);
     ok(/a-agent2@in\.example\.test/.test(txt) && /b-agent1@in\.example\.test/.test(txt) && !/vieille|autre@/.test(txt), 'toutes les adresses actives de l\'agent, et seulement elles');
     ok(/Dernier mail reçu le 05\/03\/2026/.test(txt), '« Dernier mail reçu le … » : le plus récent de l\'agent seulement');
-    ok(s.client.journal.every(j => j.eqs.agent_user_id === A), 'toutes les requêtes filtrent sur agent_user_id');
+    // formulaires_acquereur n'a pas de colonne agent : la base filtre par ses règles d'accès.
+    ok(s.client.journal.every(j => j.table === 'formulaires_acquereur' || j.eqs.agent_user_id === A), 'toutes les requêtes filtrent sur agent_user_id');
     const jAdr = s.client.journal.find(j => j.table === 'mail_adresses');
     ok(jAdr.eqs.actif === true && jAdr.cols === 'adresse, actif', 'mail_adresses : actif = true, colonnes minimales');
     ok(s.client.journal.filter(j => j.table === 'mail_bruts').every(j => !/corps_html|message_brut|\*/.test(j.cols)), 'corps_html et message_brut ne sont jamais demandés');
-    const jDer = s.client.journal.find(j => j.table === 'mail_bruts' && !j.like);
+    const jDer = s.client.journal.find(j => j.table === 'mail_bruts' && !j.like && !j.ou);
     ok(jDer.cols === 'recu_le' && jDer.limite === 1 && jDer.asc === false, 'dernier mail : recu_le seul, le plus récent');
     const jConf = s.client.journal.find(j => j.like);
     ok(jConf.cols === 'expediteur, sujet, corps_texte, recu_le' && jConf.limite === 30 && /confirmation_transfert_gmail/.test(jConf.like[1]), 'confirmation : 4 colonnes, 30 mails marqués au maximum');
@@ -250,6 +261,37 @@ const contact = (agent, o) => Object.assign({ id: uuid(), agent_user_id: agent, 
     ok(!s.d.querySelector('.acq-ouvrir-confirmation'), 'un mail non marqué n\'est pas une confirmation');
   }
 
+  // ───── réception configurée : bloc replié ─────
+  {
+    const base = (mails) => ({ mail_adresses: [adr(A, 'solo@in.example.test')], mail_bruts: mails, acquereurs: [], demandes: [] });
+    const entier = (s) => !s.d.querySelector('.acq-rec-details') && !/Réception configurée/.test(texteDe(s.d)) && /solo@in/.test(texteDe(s.d)) && !!s.d.querySelector('details.acq-rec-aide');
+    let s = await monter(base([]));
+    ok(entier(s), 'aucun mail : bloc entier');
+    s = await monter(base([confirmation(A, {})]));
+    ok(entier(s) && !!s.d.querySelector('.acq-ouvrir-confirmation'), 'seulement la demande de confirmation : bloc entier, bouton proposé');
+    s = await monter(base([confirmation(A, {}), mail(B, {})]));
+    ok(entier(s), 'le mail d\'un autre agent ne compte pas');
+    s = await monter(base([confirmation(A, { corps_texte: CORPS(LIEN, 'code de confirmation 314159') }), mail(A, {})]));
+    let b = s.d.querySelector('.acq-rec-details');
+    ok(/Réception configurée/.test(texteDe(s.d)) && !!b && b.textContent === 'Afficher les détails' && b.getAttribute('aria-expanded') === 'false', 'un mail après la confirmation : une ligne « Réception configurée » et son bouton');
+    ok(!/solo@in|314159|Dernier mail|demandeur/.test(texteDe(s.d)) && !s.d.querySelector('.acq-ouvrir-confirmation') && !s.d.querySelector('details.acq-rec-aide'), 'replié : rien d\'autre à l\'écran');
+    b.click();
+    b = s.d.querySelector('.acq-rec-details');
+    ok(b.textContent === 'Masquer les détails' && b.getAttribute('aria-expanded') === 'true', 'déplié : le bouton permet de masquer');
+    ok(/solo@in/.test(texteDe(s.d)) && /314159/.test(texteDe(s.d)) && /demandeur@example\.test/.test(texteDe(s.d)) && /Dernier mail reçu/.test(texteDe(s.d)) && !!s.d.querySelector('details.acq-rec-aide'), 'détails : adresse, dernier mail, confirmation, code et mode d\'emploi, rien de supprimé');
+    ok(!s.d.querySelector('.acq-ouvrir-confirmation') && !/Aucun lien de confirmation|plusieurs liens/.test(texteDe(s.d)) && !/mail-settings|vf-/.test(s.d.documentElement.outerHTML), 'confirmation faite : plus de bouton « Ouvrir la confirmation Gmail »');
+    b.click();
+    ok(!/solo@in/.test(texteDe(s.d)), 'on peut replier de nouveau');
+    deplier(s); await s.ouvrir();
+    ok(!/solo@in/.test(texteDe(s.d)) && !!s.d.querySelector('.acq-rec-details'), 'à la réouverture de l\'onglet : replié');
+    s = await monter(base([mail(A, {})]));
+    ok(/Réception configurée/.test(texteDe(s.d)), 'un premier mail reçu, sans confirmation : replié');
+    s = await monter(base([mail(A, { erreur: 'insertion_refusee_23505' })]));
+    ok(/Réception configurée/.test(texteDe(s.d)), 'un mail reçu avec une autre remarque compte');
+    const sc = await monter(base([mail(A, {})]), { client: { erreur: (tb, q) => tb === 'mail_bruts' && !!q.ou } });
+    ok(!!sc.d.querySelector('#rec .acq-erreur') && !/Réception configurée/.test(texteDe(sc.d)), 'vérification impossible : erreur, jamais « configurée »');
+  }
+
   // ───── échec de chargement ─────
   {
     let casse = true;
@@ -261,6 +303,7 @@ const contact = (agent, o) => Object.assign({ id: uuid(), agent_user_id: agent, 
     ok(!/La réception automatique n'est pas encore activée/.test(s.d.getElementById('r').textContent), 'échec : la liste ne prétend pas que la réception est désactivée');
     casse = false;
     s.d.querySelector('.acq-rec-reessayer').click(); await stable();
+    deplier(s);
     ok(!s.d.querySelector('#rec .acq-erreur') && /solo@in\.example\.test/.test(texteDe(s.d)), 'Réessayer recharge le bloc');
     const s2 = await monter(t, { client: { erreur: (tb) => tb === 'mail_adresses' } });
     ok(!!s2.d.querySelector('#rec .acq-erreur') && s2.d.querySelectorAll('.acq-item').length === 1, 'échec sur les adresses : erreur du bloc, liste intacte');
@@ -276,6 +319,7 @@ const contact = (agent, o) => Object.assign({ id: uuid(), agent_user_id: agent, 
     s.bloc.surSession(B);
     ok(texteDe(s.d) === '' && s.bloc.enMemoire() === 0 && !/alice|demandeur/.test(s.d.documentElement.outerHTML), 'changement de compte : plus rien de A à l\'écran ni en mémoire');
     s.setUid(B); await s.ouvrir();
+    deplier(s);
     ok(/bruno@in/.test(texteDe(s.d)) && !/alice|demandeur@/.test(texteDe(s.d)), 'compte B : uniquement ses données');
     s.bloc.surSession(null);
     ok(texteDe(s.d) === '' && s.bloc.enMemoire() === 0, 'déconnexion : bloc vidé');
@@ -317,14 +361,14 @@ const contact = (agent, o) => Object.assign({ id: uuid(), agent_user_id: agent, 
     ok(/_acqReception\.surSession/.test(ecoute) && !/\.from\(|getSession|await|fetch|\.rpc\(/.test(ecoute), 'écoute de session : synchrone, aucun appel Supabase, vide aussi le bloc');
     const ligne = app.slice(app.indexOf('Signal principal : onAuthStateChange'), app.indexOf('Fallback : getSession()'));
     ok(!/acq|Reception/i.test(ligne), 'le contrôle de connexion existant n\'est pas modifié');
-    ok(/if \(r\) r\.ouvrir\(\);/.test(script) && /if \(e\) e\.ouvrir\(\);/.test(script), 'bloc et liste rechargés à chaque ouverture de l\'onglet');
+    ok(/var pret = r \? r\.ouvrir\(\) : null;/.test(script) && /else if \(e\) e\.ouvrir\(\);/.test(script), 'bloc et liste rechargés à chaque ouverture de l\'onglet');
     ok(!/innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\(|new Function/.test(jsRec), 'bloc : aucun innerHTML ni équivalent');
     ok(!/localStorage|sessionStorage|console\.|history\.|location\.|caches|indexedDB|document\.cookie|sendBeacon|fetch\(|XMLHttpRequest|clarity/i.test(jsRec), 'bloc : ni stockage, ni console, ni URL, ni cache, ni réseau direct, ni Clarity');
     ok(!/\.(insert|update|delete|upsert|rpc)\(/.test(jsRec), 'bloc : lecture seule');
     ok(!/setAttribute\('(href|src|action|formaction|data-lien)'/.test(jsRec) && !/\.href\s*=/.test(jsRec) && (jsRec.match(/\.open\(/g) || []).length === 1, 'bloc : aucun attribut href/src, une seule ouverture (window.open)');
     ok(!/\.body\b|document\./.test(jsRec.replace(/doc\./g, '')), 'bloc : n\'écrit que dans sa racine');
     const attrs = [...jsRec.matchAll(/setAttribute\('([^']+)'/g)].map(m => m[1]);
-    ok(attrs.every(a => ['role', 'readonly', 'data-libelle'].includes(a)), 'bloc : seuls role / readonly / data-libelle sont posés en attribut (' + [...new Set(attrs)].join(', ') + ')');
+    ok(attrs.every(a => ['role', 'readonly', 'data-libelle', 'aria-expanded'].includes(a)), 'bloc : seuls role / readonly / data-libelle / aria-expanded sont posés en attribut (' + [...new Set(attrs)].join(', ') + ')');
     ok(!/innerHTML/.test(jsEcran) && !/setAttribute\('href'/.test(jsEcran), 'liste : toujours aucun innerHTML ni href');
   }
 

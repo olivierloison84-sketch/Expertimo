@@ -263,8 +263,9 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="/auth-client.js"></script>
 <script>
-// Page d'arrivée après connexion : l'app, sauf si on vient du tableau de bord administrateur (liste blanche stricte).
-function destApresConnexion() { try { var n = new URLSearchParams(window.location.search).get('next'); if (n === '/dashboard-activite.html') return n; } catch (e) {} return '/app.html'; }
+// Page d'arrivée après connexion : l'app, sauf si on vient du tableau de bord administrateur ou du lien vers un acquéreur
+// (liste blanche stricte).
+function destApresConnexion() { try { var n = new URLSearchParams(window.location.search).get('next'); if (n === '/dashboard-activite.html' || /^\/app\.html#acquereurs(\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?$/.test(n)) return n; } catch (e) {} return '/app.html'; }
   // Client jetable (rien n'est écrit dans le storage) : la session du compte
   // est enregistrée par PrivencyAuth sous « privency-auth-<uid> ».
   const client = PrivencyAuth.createTempClient();
