@@ -76,9 +76,8 @@ Tout contenu de mail est non fiable : DOM en `textContent`, rien dans l'URL, la 
 
 ## À faire
 
-- Restes de « Mon budget » et du simulateur de prêt, à trancher avec Olivier (FAQ du bundle `_ds` déjà corrigée) :
-  - `argumentaire.html` (affiché dans l'app, « Coaching Express ») : plusieurs arguments commerciaux reposent sur « Mon Budget » ;
-    il faut décider de la réécriture du contenu.
+- Restes de « Mon budget » et du simulateur de prêt, à trancher avec Olivier (FAQ du bundle `_ds` et `argumentaire.html`
+  déjà réécrits ; test : `tests/argumentaire-sans-budget.test.js`) :
   - `index_en.html` (ancienne fiche anglaise, non publiée mais utilisée comme modèle par plusieurs tests) : onglet et simulateur de crédit.
   - Libellé « Financement simulé » (`_EVT_LBL` dans `app.html`) : à garder tant que l'historique contient des événements
     `credit_simule` (21 au 18/12/2026, dernier le 08/10) ; sans lui, l'agent verrait « Credit simule ».
