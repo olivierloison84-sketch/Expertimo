@@ -1,5 +1,4 @@
 const { createClient } = require('@supabase/supabase-js');
-const { verifierAbonnementActif } = require('./_abonnement');
 
 const ALLOWED_ORIGIN_PREFIXES = [
   'https://app.privency.fr',
@@ -72,10 +71,8 @@ module.exports = async function handler(req, res) {
     return res.status(401).json({ error: 'Session invalide ou expirée' });
   }
 
-  const abo = await verifierAbonnementActif(supabaseAdmin, user.id);
-  if (!abo.ok) {
-    return res.status(abo.status).json({ error: abo.error, code: abo.code });
-  }
+  // Pas de garde d'abonnement ici : un compte en lecture seule peut supprimer ses fiches.
+  // La propriété de la fiche est vérifiée plus bas (agent_fiches.agent_user_id).
 
   const body = req.body || {};
   const filename = String(body.filename || '').trim();
