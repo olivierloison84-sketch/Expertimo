@@ -11,4 +11,11 @@ fichiers.forEach(f => assert(!interdit.test(fs.readFileSync(path.join(root, f), 
 const fichesAcheteur = fichiers.filter(f => /^fiches(-nv)?\//.test(f));
 const interditGA = /googletagmanager\.com|google-analytics\.com/i;
 fichesAcheteur.forEach(f => assert(!interditGA.test(fs.readFileSync(path.join(root, f), 'utf8')), f + ' : Google Analytics présent'));
-console.log('ok : ' + fichiers.length + ' pages sans outil de mesure tiers');
+// Anciennes versions de la fiche et modèle du générateur (generateur-nv.html) : publiés par Pages, aucun outil de mesure.
+const modeles = ['index_5698.html', 'index_8bf.html', 'index_avant_cc.html', 'index_best.html', 'template-nv-FINAL.html'];
+const interditModele = /clarity\.ms|googletagmanager\.com|google-analytics\.com|\bgtag\b|\bdataLayer\b/i;
+modeles.forEach(f => {
+  assert(fs.existsSync(path.join(root, f)), f + ' : fichier introuvable');
+  assert(!interditModele.test(fs.readFileSync(path.join(root, f), 'utf8')), f + ' : outil de mesure tiers présent');
+});
+console.log('ok : ' + fichiers.length + ' pages et ' + modeles.length + ' modèles sans outil de mesure tiers');
