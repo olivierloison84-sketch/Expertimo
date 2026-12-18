@@ -8250,7 +8250,8 @@ function _acqMonter() {
       var u = s && s.data && s.data.session && s.data.session.user;
       return u && u.id ? u.id : null;
     },
-    creerLien: _acqCreerLien
+    creerLien: _acqCreerLien,
+    changerStatut: _acqChangerStatut
   });
   return _acqEcran;
 }
@@ -8265,6 +8266,19 @@ async function _acqCreerLien(acquereurId) {
   });
   var j = await r.json().catch(function () { return {}; });
   if (!r.ok || !j.url) throw new Error(j.error || 'Le lien n\'a pas pu être créé.');
+  return j;
+}
+// Marquer « signé » / « client » (ou retirer) : fait par le serveur, qui vérifie l'abonnement et que la fiche est la sienne.
+async function _acqChangerStatut(acquereurId, statut) {
+  var s = await window.privencyAuth.auth.getSession();
+  var jwt = s && s.data && s.data.session && s.data.session.access_token;
+  var r = await fetch('/api/acquereur-statut', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + (jwt || '') },
+    body: JSON.stringify({ acquereur_id: acquereurId, statut: statut })
+  });
+  var j = await r.json().catch(function () { return {}; });
+  if (!r.ok) throw new Error(j.error || 'La fiche n\'a pas pu être modifiée.');
   return j;
 }
 var _acqReception = null;
