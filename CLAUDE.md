@@ -76,10 +76,12 @@ Tout contenu de mail est non fiable : DOM en `textContent`, rien dans l'URL, la 
 
 ## À faire
 
-- Restes de « Mon budget » et du simulateur de prêt, à trancher avec Olivier (FAQ du bundle `_ds` et `argumentaire.html`
-  déjà réécrits ; test : `tests/argumentaire-sans-budget.test.js`) :
-  - `index_en.html` (ancienne fiche anglaise, non publiée mais utilisée comme modèle par plusieurs tests) : onglet et simulateur de crédit.
-  - Libellé « Financement simulé » (`_EVT_LBL` dans `app.html`) : à garder tant que l'historique contient des événements
-    `credit_simule` (21 au 18/12/2026, dernier le 08/10) ; sans lui, l'agent verrait « Credit simule ».
+- « Mon budget » et le simulateur de prêt : retirés partout (fiche `index.html`, `index_en.html`, FAQ du bundle `_ds`,
+  `argumentaire.html` ; test : `tests/argumentaire-sans-budget.test.js`). Le « Simulateur investisseur » est lui aussi
+  retiré des fiches depuis le 11/10 : ne pas le citer. Reste volontairement :
+  - Libellé « Financement simulé » (`_EVT_LBL` dans `app.html`) et ses affichages (« a simulé son financement ») : à garder tant que
+    l'historique contient des événements `credit_simule` (21 au 18/12/2026, dernier le 08/10) ; sans lui, l'agent verrait
+    « Credit simule ». À retirer le jour où l'historique sera purgé (écriture Supabase : accord d'Olivier d'abord).
+  - `template-nv-FINAL.html` (ci-dessous) garde encore l'onglet « Rentabilité ».
 - `template-nv-FINAL.html` sert encore (chargé par `generateur-nv.html`) : ne pas le supprimer.
 - Les fiches publiées gardent des appels inactifs `if(typeof gtag!=='undefined') gtag(...)` (sans effet, aucun script Google chargé).
