@@ -48,8 +48,8 @@ Une fiche ajoutée au dépôt sans inscription est en ligne mais invisible pour 
   « TVA non applicable, art. 293 B du CGI ».
 - Essai 14 jours avec carte (Stripe). Essai 30 jours sans carte via un code à usage unique (table `codes_essai`).
 - Abonnement inactif (fin d'essai sans abonnement, résiliation) : compte en lecture seule, fiches et stats visibles,
-  suppression de fiche possible, plus de création ni de modification (`api/_abonnement.js`).
-  Note : suppression pas encore appliquée par `api/fiche-delete.js`, à corriger.
+  suppression de fiche possible (`api/fiche-delete.js` n'applique pas la garde), plus de création ni de modification
+  (`api/_abonnement.js`). Test : `tests/suppression-lecture-seule.test.js`.
 
 ## Fiches acquéreur : règles fixes
 
@@ -63,7 +63,9 @@ Une fiche ajoutée au dépôt sans inscription est en ligne mais invisible pour 
 
 Réception des mails des portails (SeLoger, Leboncoin, Bien'ici, Figaro) sur une adresse dédiée par agent
 (`supabase/functions/reception-mails`, `analyse-mails`), création de fiches contact acquéreur, écran « Mes acquéreurs »
-(`acquereurs-ecran.js`, `adresse-reception.js`). Formulaire acquéreur : maquette validée, pas encore développé.
+(`acquereurs-ecran.js`, `adresse-reception.js`). Formulaire acquéreur développé (`formulaire.html`, `formulaire-page.js`,
+`formulaire-questions.js`, `api/formulaire.js`, `api/formulaire-lien.js`) ; le lien se crée depuis « Mes acquéreurs ».
+Bouton « Contacter » (`contacter-acquereur.js`, table `suivi_contacts`) et statut « signé / client » (`api/acquereur-statut.js`) en place.
 Une agente bêta-testeuse. Prix du bundle non décidé.
 Tout contenu de mail est non fiable : DOM en `textContent`, rien dans l'URL, la console ni le stockage.
 
@@ -74,10 +76,11 @@ Tout contenu de mail est non fiable : DOM en `textContent`, rien dans l'URL, la 
 
 ## À faire
 
-- `api/fiche-delete.js` : autoriser la suppression en lecture seule.
-- Retirer Clarity / Google Analytics de `index_5698.html`, `index_8bf.html`, `index_avant_cc.html`, `index_best.html`,
-  `template-nv-FINAL.html` (publiés par Pages). Vérifier d'abord si `template-nv-FINAL.html` sert encore avant toute suppression.
-- Retirer les restes de « Mon budget » : `argumentaire.html`, `index_en.html`, libellé « Financement simulé » dans `app.html`,
-  « simulateurs » dans la FAQ de `_ds/…/_ds_bundle.js`.
-- Supprimer `landing-ancienne.html` (doublon de `landing.html`), après vérification qu'aucune page n'y pointe, avec une
-  redirection vers la landing si possible.
+- Restes de « Mon budget » et du simulateur de prêt, à trancher avec Olivier (FAQ du bundle `_ds` déjà corrigée) :
+  - `argumentaire.html` (affiché dans l'app, « Coaching Express ») : plusieurs arguments commerciaux reposent sur « Mon Budget » ;
+    il faut décider de la réécriture du contenu.
+  - `index_en.html` (ancienne fiche anglaise, non publiée mais utilisée comme modèle par plusieurs tests) : onglet et simulateur de crédit.
+  - Libellé « Financement simulé » (`_EVT_LBL` dans `app.html`) : à garder tant que l'historique contient des événements
+    `credit_simule` (21 au 18/12/2026, dernier le 08/10) ; sans lui, l'agent verrait « Credit simule ».
+- `template-nv-FINAL.html` sert encore (chargé par `generateur-nv.html`) : ne pas le supprimer.
+- Les fiches publiées gardent des appels inactifs `if(typeof gtag!=='undefined') gtag(...)` (sans effet, aucun script Google chargé).
