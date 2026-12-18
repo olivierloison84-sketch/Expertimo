@@ -48,8 +48,8 @@ Une fiche ajoutée au dépôt sans inscription est en ligne mais invisible pour 
   « TVA non applicable, art. 293 B du CGI ».
 - Essai 14 jours avec carte (Stripe). Essai 30 jours sans carte via un code à usage unique (table `codes_essai`).
 - Abonnement inactif (fin d'essai sans abonnement, résiliation) : compte en lecture seule, fiches et stats visibles,
-  suppression de fiche possible, plus de création ni de modification (`api/_abonnement.js`).
-  Note : suppression pas encore appliquée par `api/fiche-delete.js`, à corriger.
+  suppression de fiche possible (`api/fiche-delete.js` n'applique pas la garde), plus de création ni de modification
+  (`api/_abonnement.js`). Test : `tests/suppression-lecture-seule.test.js`.
 
 ## Fiches acquéreur : règles fixes
 
@@ -74,7 +74,6 @@ Tout contenu de mail est non fiable : DOM en `textContent`, rien dans l'URL, la 
 
 ## À faire
 
-- `api/fiche-delete.js` : autoriser la suppression en lecture seule.
 - Retirer Clarity / Google Analytics de `index_5698.html`, `index_8bf.html`, `index_avant_cc.html`, `index_best.html`,
   `template-nv-FINAL.html` (publiés par Pages). Vérifier d'abord si `template-nv-FINAL.html` sert encore avant toute suppression.
 - Retirer les restes de « Mon budget » : `argumentaire.html`, `index_en.html`, libellé « Financement simulé » dans `app.html`,

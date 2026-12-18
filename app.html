@@ -7451,7 +7451,7 @@ async function vendeurDialog(fname) {
 }
 
 async function supprimerFiche(btn) {
-  if (_lectureSeule()) return;
+  // Autorisé en lecture seule : supprimer une fiche reste possible, créer ou modifier non.
   var fname = btn.getAttribute('data-fname');
   if (!fname) { showToast('❌ Données manquantes pour la suppression.', true); return; }
   if (!confirm('Supprimer définitivement la fiche "' + fname + '" ?')) return;
