@@ -10,7 +10,7 @@ const ALLOWED_ORIGIN_PREFIXES = [
 
 const SUPABASE_URL   = 'https://hhqcumnatnslfjpsrmgb.supabase.co';
 const ADMIN_USER_ID  = '79e4e432-2232-4d2c-b41d-8c7c907c4dec';
-const ADMIN_EMAIL    = 'olivier.loison84@gmail.com';
+const ADMIN_USER_IDS = ['79e4e432-2232-4d2c-b41d-8c7c907c4dec', 'a770192c-ff94-4908-af86-c0ae21a79055'];
 const MRR_PAR_CLIENT = 69;
 
 function originFromReferer(referer) {
@@ -152,7 +152,7 @@ module.exports = async function handler(req, res) {
       var views = viewsByAgent.get(agent.id) || { nb_vues: 0, nb_offres: 0, derniere_activite: null };
 
       var isTest = (agent.email || '').indexOf('+test') !== -1;
-      var isSelf = agent.id === ADMIN_USER_ID || agent.email === ADMIN_EMAIL;
+      var isSelf = ADMIN_USER_IDS.indexOf(agent.id) !== -1;
       var enEssai = !!agent.stripe_subscription_id && essais.has(agent.stripe_subscription_id);
       var mrr = (agent.subscription_status === 'active' && !!agent.stripe_subscription_id && !enEssai && !isTest && !isSelf)
         ? MRR_PAR_CLIENT
