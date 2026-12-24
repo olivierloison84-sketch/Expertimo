@@ -8367,6 +8367,9 @@ function ouvrirRelance() {
       },
       getAgent: _acqAgent,
       creerLien: _acqCreerLien,
+      // Simple oui/non propre à cet appareil ; aucune donnée d'acquéreur n'est enregistrée.
+      lireWhatsapp: function (uid) { try { return localStorage.getItem('relance-whatsapp:' + uid) === '1'; } catch (e) { return false; } },
+      retenirWhatsapp: function (uid, oui) { try { localStorage.setItem('relance-whatsapp:' + uid, oui ? '1' : '0'); } catch (e) {} },
       ouvrirGmail: function (url) {
         var f = window.open(url, '_blank');
         if (!f) return false;

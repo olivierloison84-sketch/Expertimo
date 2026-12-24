@@ -84,13 +84,22 @@
     return verifier(de('annonce').length ? 'référence d’annonce sans ville' : 'bien non reconnu');
   }
 
+  // « 06 85 68 46 13 » -> « +33 6 85 68 46 13 ». '' si ce n'est pas un numéro.
+  function telephone(v) {
+    var t = propre(v, 30);
+    if (!/^\+?[0-9 .()-]+$/.test(t)) return '';
+    var c = t.replace(/[^0-9]/g, '');
+    if (c.length === 10 && c.charAt(0) === '0') return '+33 ' + c.charAt(1) + c.slice(2).replace(/(\d\d)/g, ' $1');
+    return c.length >= 8 && c.length <= 15 ? t : '';
+  }
+
   /* contact : { source_portail, bien_reference, ville, dernier_contact_le }
-   * o : { agentNom, agentReseau, lien, aujourdhui (Date), malgreTout (l'agent a décidé d'écrire à une fiche signalée) }
+   * o : { agentNom, agentReseau, agentTel, whatsappSeul, lien, aujourdhui (Date), malgreTout (l'agent a décidé d'écrire à une fiche signalée) }
    * -> { objet, corps } ou { erreur } */
   function composer(contact, o) {
     var nom = propre(o.agentNom, 120), lien = propre(o.lien, 300);
     var p = portail(contact.source_portail);
-    var reseau = propre(o.agentReseau, 80);
+    var reseau = propre(o.agentReseau, 80), tel = telephone(o.agentTel);
     var b = decrireBien(contact.bien_reference, contact.ville);
     if (!nom) return { erreur: 'Ajoutez votre nom dans votre profil : il signe le mail.' };
     if (!lien) return { erreur: 'Le lien du formulaire manque.' };
@@ -123,7 +132,7 @@
       '',
       'Bien à vous,',
       nom
-    ].join('\n') };
+    ].concat(tel ? [tel + (o.whatsappSeul ? ' (uniquement sur WhatsApp)' : '')] : []).join('\n') };
   }
 
   // Une seule adresse, sans séparateur ni caractère pouvant ajouter un destinataire.

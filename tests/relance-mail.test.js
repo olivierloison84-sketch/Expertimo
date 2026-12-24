@@ -134,3 +134,16 @@ ok('signalés à part ; les plus récents d’abord, sans date à la fin ; blocs
   assert.deepStrictEqual(ecritures, [['suivi_contacts', { agent_user_id: 'agent-invente', acquereur_id: 'f1', type_mail: 'relance', envoye_le: ecritures[0][1].envoye_le }]]);
   ok('relance notée dans suivi_contacts avec type_mail = relance');
 })().catch(e => { console.error(e); process.exit(1); });
+
+// Numéro de l'agent sous la signature
+{
+  const M = require('../relance-mail.js');
+  const c = { source_portail: 'seloger', bien_reference: 'Maison 4 pièces' };
+  const o = { agentNom: 'Ana Test', lien: 'https://x.test/#a' };
+  const fin = x => M.composer(c, Object.assign({}, o, x)).corps.split('\n').pop();
+  const a = require('assert');
+  a.strictEqual(fin({ agentTel: '0685684613' }), '+33 6 85 68 46 13');
+  a.strictEqual(fin({ agentTel: '06 85 68 46 13', whatsappSeul: true }), '+33 6 85 68 46 13 (uniquement sur WhatsApp)');
+  a.strictEqual(fin({ agentTel: 'www.pirate.fr', whatsappSeul: true }), 'Ana Test');
+  a.strictEqual(fin({}), 'Ana Test');
+}
