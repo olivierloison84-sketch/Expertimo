@@ -85,11 +85,12 @@
   }
 
   /* contact : { source_portail, bien_reference, ville, dernier_contact_le }
-   * o : { agentNom, lien, aujourdhui (Date), malgreTout (l'agent a décidé d'écrire à une fiche signalée) }
+   * o : { agentNom, agentReseau, lien, aujourdhui (Date), malgreTout (l'agent a décidé d'écrire à une fiche signalée) }
    * -> { objet, corps } ou { erreur } */
   function composer(contact, o) {
     var nom = propre(o.agentNom, 120), lien = propre(o.lien, 300);
     var p = portail(contact.source_portail);
+    var reseau = propre(o.agentReseau, 80);
     var b = decrireBien(contact.bien_reference, contact.ville);
     if (!nom) return { erreur: 'Ajoutez votre nom dans votre profil : il signe le mail.' };
     if (!lien) return { erreur: 'Le lien du formulaire manque.' };
@@ -101,6 +102,8 @@
     var mois = moisTexte(contact.dernier_contact_le, o.aujourdhui || new Date());
     return { objet: 'Votre recherche immobilière est-elle toujours d\'actualité ?', corps: [
       'Bonjour,',
+      '',
+      'Je suis ' + nom + ', conseiller immobilier' + (reseau ? ' indépendant (agent commercial) chez ' + reseau : '') + '.',
       '',
       'Vous m\'avez contacté' + (mois ? ' en ' + mois : '') + ' via ' + p + (b.cas === 'recherche'
         ? ' au sujet de votre recherche immobilière.'
@@ -117,8 +120,6 @@
       'Je ne vous vends rien avec ce message et il n\'y a rien à payer.',
       '',
       'Si vous ne cherchez plus, ignorez ce message ou répondez « stop » : je ne vous écrirai plus.',
-      '',
-      'Vos coordonnées viennent de votre demande sur ' + p + '. Je les garde 3 ans au plus. Vos droits et la façon de les faire effacer : privency.fr/politique-confidentialite.html',
       '',
       'Bien à vous,',
       nom

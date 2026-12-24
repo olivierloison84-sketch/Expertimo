@@ -15,7 +15,7 @@
     return v && !isNaN(d.getTime()) ? d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
   }
 
-  /* options : racine, getClient(), getUserId(), getAgent() -> {prenom, nom}, creerLien(id) -> {url},
+  /* options : racine, getClient(), getUserId(), getAgent() -> {prenom, nom, reseau}, creerLien(id) -> {url},
    *           ouvrirGmail(url) -> false si bloqué, ouvrirUrl(url), retour() */
   function monter(o) {
     var racine = o.racine, doc = racine.ownerDocument, etat;
@@ -233,7 +233,7 @@
           var agent = x[0] || {};
           var mail = root.RelanceMail.composer(e.contact, {
             agentNom: (String(agent.prenom || '') + ' ' + String(agent.nom || '')).trim(),
-            lien: x[1].url, malgreTout: malgreTout
+            agentReseau: agent.reseau, lien: x[1].url, malgreTout: malgreTout
           });
           if (mail.erreur) return echec(mail.erreur);
           apercu(e, zone, mail);

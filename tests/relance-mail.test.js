@@ -11,13 +11,15 @@ const fiche = o => Object.assign({
   id: 'f1', email: 'camille@example.test', statut: 'nouveau', desinscrit_at: null, a_retirer: false,
   source_portail: 'seloger', bien_reference: 'Maison 4 pièces 65 m²', ville: 'Villetest', dernier_contact_le: '2026-03-15'
 }, o);
-const mail = (o, opts) => R.composer(fiche(o), Object.assign({ agentNom: 'Alex Exemple', lien: LIEN, aujourdhui: AUJOURDHUI }, opts));
+const mail = (o, opts) => R.composer(fiche(o), Object.assign({ agentNom: 'Alex Exemple', agentReseau: 'Réseau Test', lien: LIEN, aujourdhui: AUJOURDHUI }, opts));
 const nb = (texte, motif) => texte.split(motif).length - 1;
 
 // texte complet, mot pour mot
 const m = mail();
 assert.strictEqual(m.objet, "Votre recherche immobilière est-elle toujours d'actualité ?");
 assert.strictEqual(m.corps, `Bonjour,
+
+Je suis Alex Exemple, conseiller immobilier indépendant (agent commercial) chez Réseau Test.
 
 Vous m'avez contacté en mars via SeLoger au sujet d'un bien que j'avais à vendre : maison de 4 pièces, 65 m², à Villetest. Pour la plupart des personnes à qui j'écris, cette demande remonte à plusieurs mois.
 
@@ -32,23 +34,23 @@ Je ne vous vends rien avec ce message et il n'y a rien à payer.
 
 Si vous ne cherchez plus, ignorez ce message ou répondez « stop » : je ne vous écrirai plus.
 
-Vos coordonnées viennent de votre demande sur SeLoger. Je les garde 3 ans au plus. Vos droits et la façon de les faire effacer : privency.fr/politique-confidentialite.html
-
 Bien à vous,
 Alex Exemple`);
 ok('texte exact');
 
-assert.strictEqual(nb(m.corps, 'SeLoger'), 2);
+assert.strictEqual(nb(m.corps, 'SeLoger'), 1);
+assert(!/politique|confidentialite/i.test(m.corps));
+assert(mail({}, { agentReseau: '' }).corps.includes('Je suis Alex Exemple, conseiller immobilier.'));
 const avl = mail({ source_portail: 'avendrealouer' }).corps;
-assert.strictEqual(nb(avl, 'A Vendre A Louer'), 2);
+assert.strictEqual(nb(avl, 'A Vendre A Louer'), 1);
 assert(!/\[|\]/.test(avl));
 assert(mail({ source_portail: 'autre' }).erreur && mail({ source_portail: null }).erreur);
 // les cinq écritures présentes en base
 for (const [ecrit, attendu] of [['Leboncoin', 'Leboncoin'], ['SeLoger', 'SeLoger'], ["Bien'ici", "Bien'ici"],
   ['Figaro Immobilier', 'Figaro Immobilier'], ['AVendreALouer', 'A Vendre A Louer']]) {
-  assert.strictEqual(nb(mail({ source_portail: ecrit }).corps, attendu), 2, ecrit);
+  assert.strictEqual(nb(mail({ source_portail: ecrit }).corps, attendu), 1, ecrit);
 }
-ok('[portail] remplacé aux deux endroits ; portail inconnu : aucun mail');
+ok('[portail] repris dans la première phrase ; portail inconnu : aucun mail');
 
 assert(mail({ bien_reference: 'Appartement 3 pièces 58 m²', ville: null }).corps.includes(': appartement de 3 pièces, 58 m². Pour'));
 ok('bien sans ville');

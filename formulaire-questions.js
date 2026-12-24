@@ -47,7 +47,7 @@
     ] },
     { id: 'situation', titre: 'Votre situation', sous: 'Deux réponses nécessaires.', questions: [
       { id: 'proprietaire', type: 'single', court: 'Propriétaire', label: 'Êtes-vous propriétaire ?', options: OUI_NON, obligatoire: true },
-      { id: 'depend_vente', type: 'single', court: 'Lié à une revente', label: 'Êtes-vous lié à la revente de votre bien ou d’un bien ?', options: OUI_NON, obligatoire: true }
+      { id: 'depend_vente', type: 'single', court: 'Doit vendre pour acheter', label: 'Devez-vous vendre un bien pour pouvoir acheter ?', options: OUI_NON, obligatoire: true }
     ] },
     // Dernière étape, seulement pour les propriétaires.
     { id: 'monbien', titre: 'Votre bien', sous: 'Quelques cases sur le logement dont vous êtes propriétaire.', si: estProprietaire, questions: [
@@ -114,7 +114,7 @@
   }
   var MESSAGES = {
     proprietaire: 'Dites-nous si vous êtes propriétaire.',
-    depend_vente: 'Dites-nous si vous êtes lié à la revente d’un bien.',
+    depend_vente: 'Dites-nous si vous devez vendre un bien pour acheter.',
     email: 'Indiquez une adresse e-mail valide.',
     telephone: 'Indiquez un numéro de téléphone valide.',
     debut_recherches: 'Vérifiez la date de début de vos recherches.',
