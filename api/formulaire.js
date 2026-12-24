@@ -97,7 +97,10 @@ async function lireAccord(base, d) {
 function mailAgent(d) {
   const nom = court((d.prenom || '') + ' ' + (d.nom || ''), 120) || 'Un acquéreur';
   const estimation = Q.demandeEstimation(d.reponses);
-  const sujet = estimation ? nom + ' demande une estimation' : nom + ' a rempli votre formulaire';
+  // « depend_vente » = doit vendre pour acheter : un mandat de vente possible, à signaler dès l'objet.
+  const vente = d.reponses.depend_vente === 'Oui';
+  const sujet = estimation ? nom + ' demande une estimation'
+    : vente ? nom + ' doit vendre un bien (formulaire rempli)' : nom + ' a rempli votre formulaire';
   const ligne = (l, v, style) => v ? '<tr><td style="padding:4px 12px 4px 0;color:#666;vertical-align:top">' + esc(l) + '</td><td style="padding:4px 0;font-weight:600' + (style || '') + '">' + esc(v) + '</td></tr>' : '';
   const r = d.reponses;
   const accord = ligneAccord(d);
@@ -106,6 +109,7 @@ function mailAgent(d) {
     + '<table style="border-collapse:collapse;margin-bottom:16px">'
     + ligne('Téléphone', r.telephone) + ligne('E-mail', r.email)
     + (estimation ? ligne('Estimation', r.estimation) + ligne('Son bien', [r.bien_type, r.bien_surface].filter(Boolean).join(', ')) + ligne('Adresse du bien', r.bien_adresse) : '')
+    + ligne('Vente à prévoir', vente ? 'Oui' : '')
     + ligne('Accepte vos e-mails', accord)
     + ligne('Son commentaire', r.commentaire, ';white-space:pre-wrap;word-break:break-word')
     + '</table>'

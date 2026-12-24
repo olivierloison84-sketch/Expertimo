@@ -2095,6 +2095,12 @@ details[open] summary .chevron { transform: rotate(90deg); }
 #acq-reception .acq-info-lib{color:var(--muted)}
 #acq-reception .acq-rec-ligne{display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-right:-6px}
 #acq-reception .acq-rec-ok{font-size:13px;font-weight:600}
+#acq-auto .acq-rec{border:1px solid var(--border);border-radius:10px;padding:12px 14px;margin-bottom:16px;background:#fff}
+#acq-auto .acq-auto-ligne{display:flex;gap:10px;align-items:center;cursor:pointer}
+#acq-auto input{width:20px;height:20px;accent-color:var(--accent);flex:none}
+#acq-auto .acq-rec-ok{font-size:14px;font-weight:600}
+#acq-auto .acq-rec-note{font-size:13px;color:var(--muted);margin-top:8px}
+#acq-auto .acq-erreur{color:#b42318;font-size:13px;margin-top:8px}
 #acq-reception .acq-rec-ligne .acq-rec-details{padding-left:7px;padding-right:7px}
 #acq-reception .acq-rec-confirm{border-top:1px solid var(--border);margin-top:10px;padding-top:4px}
 #acq-reception .acq-rec-alerte{font-size:13px;font-weight:600;color:#b54708;background:#fffaeb;border-radius:6px;padding:6px 10px;margin:8px 0}
@@ -2129,6 +2135,7 @@ details[open] summary .chevron { transform: rotate(90deg); }
     <div class="card-header">👥 Mes acquéreurs</div>
     <div class="card-body">
       <p style="font-size:13px;color:var(--muted);margin:0 0 12px">Les contacts reçus par mail de vos portails, avec leurs demandes. Consultation seulement.</p>
+      <div id="acq-auto"></div>
       <div id="acq-reception"></div>
       <div id="acq-racine"></div>
     </div>
@@ -8245,6 +8252,7 @@ if ('serviceWorker' in navigator) {
 <script src="/contacter-acquereur.js"></script>
 <script src="/acquereurs-ecran.js"></script>
 <script src="/adresse-reception.js"></script>
+<script src="/reponse-auto-reglage.js"></script>
 <script>
 // Écran « Mes acquéreurs » : montage et écoute de session propres à cet écran.
 // L'écoute ne fait aucun appel Supabase : elle vide l'écran de façon synchrone si le compte change.
@@ -8302,6 +8310,22 @@ async function _acqChangerStatut(acquereurId, statut) {
   if (!r.ok) throw new Error(j.error || 'La fiche n\'a pas pu être modifiée.');
   return j;
 }
+// Interrupteur de la réponse automatique (visible seulement pour les agents à qui la fonction est ouverte).
+var _acqAuto = null;
+function _acqMonterAuto() {
+  var racine = document.getElementById('acq-auto');
+  if (_acqAuto || !racine || !window.ReponseAutoReglage) return _acqAuto;
+  _acqAuto = window.ReponseAutoReglage.monter({
+    racine: racine,
+    getClient: function () { return window.privencyAuth; },
+    getUserId: async function () {
+      var s = await window.privencyAuth.auth.getSession();
+      var u = s && s.data && s.data.session && s.data.session.user;
+      return u && u.id ? u.id : null;
+    }
+  });
+  return _acqAuto;
+}
 var _acqReception = null;
 function _acqMonterReception() {
   if (_acqReception || !window.AdresseReception) return _acqReception;
@@ -8322,6 +8346,8 @@ function _acqMonterReception() {
 function ouvrirMesAcquereurs() {
   var e = _acqMonter();
   var r = _acqMonterReception();
+  var auto = _acqMonterAuto();
+  if (auto) auto.ouvrir();
   var cible = window._lienDirect && window._lienDirect.id;
   window._lienDirect = null;
   if (e && cible) e.viser(cible);
@@ -8337,6 +8363,7 @@ function ouvrirMesAcquereurs() {
     var uid = session && session.user && session.user.id ? session.user.id : null;
     if (_acqEcran) _acqEcran.surSession(uid);
     if (_acqReception) _acqReception.surSession(uid);
+    if (_acqAuto) _acqAuto.surSession(uid);
   });
 })();
 </script>
