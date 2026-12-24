@@ -10,4 +10,8 @@ const store = {
   reserverRappels: async (n: number) => lever(await db.rpc('rappel_reserver', { p_limite: n })) || [],
   terminer: async (id: string, envoye: boolean, motif: string | null) => { lever(await db.rpc('suivi_auto_terminer', { p_programme: id, p_envoye: envoye, p_motif: motif })); }
 };
-Deno.serve((req: Request) => handle(req, { env: { SECRET: Deno.env.get('SUIVI_AUTO_SECRET'), RESEND: Deno.env.get('RESEND_API_KEY') }, store, fetch }));
+// Le secret est lu dans le coffre de la base (supabase-suivi-auto-secret.sql).
+Deno.serve(async (req: Request) => {
+  const { data } = await db.rpc('suivi_auto_secret');
+  return handle(req, { env: { SECRET: data || undefined, RESEND: Deno.env.get('RESEND_API_KEY') }, store, fetch });
+});

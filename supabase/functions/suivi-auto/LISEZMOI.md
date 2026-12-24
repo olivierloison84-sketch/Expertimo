@@ -13,3 +13,5 @@ ne se voit pas toute seule : bouton « A répondu » dans Relance.
 Arrêt immédiat : `update suivi_auto set actif = false;`
 Une réponse de l'acquéreur n'arrête pas la séquence toute seule : passer la fiche « perdu », « signé », « client »
 ou cliquer « Ne plus contacter ».
+
+Secret : dans le coffre Supabase (`supabase-suivi-auto-secret.sql`), pas dans les secrets de la fonction.
