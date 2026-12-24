@@ -25,10 +25,8 @@ Vous m'avez contacté en mars via SeLoger au sujet d'un bien que j'avais à vend
 
 Aujourd'hui, trouver et acheter prend de plus en plus de temps. Je voulais donc simplement savoir si vous cherchez toujours, et si je peux vous aider.
 
-Si c'est le cas, prenez quelques minutes pour me dire ce que vous cherchez : je pourrai ainsi vous proposer les biens qui vous correspondent, et non tout le reste.
+Si c'est le cas, prenez quelques minutes pour me dire ce que vous cherchez : je pourrai ainsi vous proposer les biens qui vous correspondent.
 ${LIEN}
-
-Sans réponse de votre part, je me permettrai de vous le rappeler, trois fois au maximum.
 
 Je ne vous vends rien avec ce message et il n'y a rien à payer.
 
