@@ -1,16 +1,18 @@
 // Edge Function « suivi-auto ». Qui reçoit quoi et quand est décidé en base (suivi_auto_reserver).
 // Les journaux ne contiennent que des identifiants techniques et des codes.
-import { composer, adresse, nomExpediteur } from './mails.js';
+import { composer, composerRappel, adresse, nomExpediteur } from './mails.js';
 
 const journal = (...a) => console.error('[suivi-auto]', ...a);
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'Content-Type': 'application/json' } });
 export const EXPEDITEUR = 'suivi@privency.fr';
 export const PAGE_STOP = 'https://app.privency.fr/desinscription.html#';
+export const PAGE_FORMULAIRE = 'https://app.privency.fr/formulaire.html#';
 
-async function envoyer(deps, c) {
+async function envoyer(deps, c, rappel) {
   const to = adresse(c.email), repondreA = adresse(c.agent_email), nom = nomExpediteur(c.agent_nom);
   if (!to || !repondreA || !nom) return 'adresse_invalide';
-  const m = composer({ etape: c.etape, reponses: c.reponses, agentNom: c.agent_nom, agentReseau: c.agent_reseau, lienStop: PAGE_STOP + c.jeton });
+  const o = { etape: c.etape, agentNom: c.agent_nom, agentReseau: c.agent_reseau, lienStop: PAGE_STOP + c.jeton };
+  const m = rappel ? composerRappel({ ...o, lienFormulaire: PAGE_FORMULAIRE + c.jeton }) : composer({ ...o, reponses: c.reponses });
   if (!m) return 'etape_inconnue';
   const r = await deps.fetch('https://api.resend.com/emails', {
     method: 'POST',
@@ -26,9 +28,10 @@ async function envoyer(deps, c) {
 
 export async function passage(deps) {
   const stat = { envoyes: 0, erreurs: 0 };
-  for (const c of await deps.store.reserver(10)) {
+  const file = [...(await deps.store.reserver(10)).map(c => [c, false]), ...(await deps.store.reserverRappels(10)).map(c => [c, true])];
+  for (const [c, rappel] of file) {
     let motif;
-    try { motif = await envoyer(deps, c); }
+    try { motif = await envoyer(deps, c, rappel); }
     catch (e) { motif = 'exception_' + String((e && e.name) || 'Error').slice(0, 20); }
     if (motif) { stat.erreurs++; journal('echec', 'programme=' + c.programme_id, motif); } else stat.envoyes++;
     try { await deps.store.terminer(c.programme_id, !motif, motif); }

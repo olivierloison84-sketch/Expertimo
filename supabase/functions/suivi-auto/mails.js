@@ -18,8 +18,32 @@ export function resumer(r) {
   return morceaux.join(', ');
 }
 
+// Rappels à qui n'a pas rempli le formulaire.
+export function composerRappel({ etape, agentNom, agentReseau, lienFormulaire, lienStop }) {
+  const modeles = {
+    1: ['Un petit rappel au sujet de votre recherche', [
+      'Je me permets de revenir vers vous : votre recherche immobilière est-elle toujours en cours ?',
+      'Quelques minutes suffisent pour me dire ce que vous cherchez, et je ne vous proposerai que des biens qui vous correspondent :']],
+    2: ['Deux minutes pour ne pas passer à côté du bon bien', [
+      'Sans connaître votre budget, votre secteur et ce qui compte pour vous, je ne peux pas vous prévenir quand un bien qui vous convient se présente.',
+      'Vous pouvez me l\'indiquer ici :']],
+    3: ['Dernier message de ma part', [
+      'C\'est mon dernier message : je ne veux pas vous importuner.',
+      'Si vous cherchez toujours, ce formulaire reste le moyen le plus simple de me le faire savoir :']]
+  };
+  if (!modeles[etape]) return null;
+  const [objet, corps] = modeles[etape];
+  return { objet, texte: ['Bonjour,', '', ...corps.flatMap(l => [l, '']).slice(0, -1), lienFormulaire, '', 'Bien à vous,', signature(agentNom, agentReseau), '',
+    'Ne plus recevoir ces messages : ' + lienStop].join('\n') };
+}
+
+const signature = (agentNom, agentReseau) => {
+  const reseau = propre(agentReseau, 80);
+  return propre(agentNom) + (reseau ? ', conseiller immobilier indépendant (agent commercial) chez ' + reseau : '');
+};
+
 export function composer({ etape, reponses, agentNom, agentReseau, lienStop }) {
-  const nom = propre(agentNom), reseau = propre(agentReseau, 80), r = reponses || {};
+  const r = reponses || {};
   const critere = resumer(r), vend = r.depend_vente === 'Oui';
   const modeles = {
     1: ['Votre recherche : ai-je bien noté ?', [
@@ -42,6 +66,6 @@ export function composer({ etape, reponses, agentNom, agentReseau, lienStop }) {
   if (!modeles[etape]) return null;
   const [objet, corps] = modeles[etape];
   return { objet, texte: ['Bonjour,', '', ...corps.flatMap(l => [l, '']), 'Bien à vous,',
-    nom + (reseau ? ', conseiller immobilier indépendant (agent commercial) chez ' + reseau : ''), '',
+    signature(agentNom, agentReseau), '',
     'Ne plus recevoir ces messages : ' + lienStop].join('\n') };
 }

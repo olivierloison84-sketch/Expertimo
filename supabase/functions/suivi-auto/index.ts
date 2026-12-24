@@ -7,6 +7,7 @@ const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SE
 const lever = (r: any) => { if (r.error) throw new Error('base'); return r.data; };
 const store = {
   reserver: async (n: number) => lever(await db.rpc('suivi_auto_reserver', { p_limite: n })) || [],
+  reserverRappels: async (n: number) => lever(await db.rpc('rappel_reserver', { p_limite: n })) || [],
   terminer: async (id: string, envoye: boolean, motif: string | null) => { lever(await db.rpc('suivi_auto_terminer', { p_programme: id, p_envoye: envoye, p_motif: motif })); }
 };
 Deno.serve((req: Request) => handle(req, { env: { SECRET: Deno.env.get('SUIVI_AUTO_SECRET'), RESEND: Deno.env.get('RESEND_API_KEY') }, store, fetch }));

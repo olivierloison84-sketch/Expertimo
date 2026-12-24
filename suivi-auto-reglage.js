@@ -12,8 +12,8 @@
       ligne.appendChild(coche); ligne.appendChild(el('strong', null, 'Suivi automatique après accord'));
       bloc.appendChild(ligne);
       bloc.appendChild(el('div', 'acq-suivi-note', actif
-        ? 'Activé. 4 e-mails à 3, 14, 30 et 60 jours après l’accord. Si la personne vous répond et ne doit plus les recevoir, marquez sa fiche ou cliquez « Ne plus contacter ».'
-        : 'Désactivé. Une fois activé, seuls les accords donnés ensuite sont concernés.'));
+        ? 'Activé. Sans réponse à votre 1er e-mail : 3 rappels. Après accord : 4 e-mails à 3, 14, 30 et 60 jours. Si la personne vous répond et ne doit plus les recevoir, marquez sa fiche ou cliquez « Ne plus contacter ».'
+        : 'Désactivé. Une fois activé, seuls les envois et accords postérieurs sont concernés.'));
       if (erreur) bloc.appendChild(el('div', 'acq-suivi-erreur', erreur));
       coche.addEventListener('change', async function () {
         var moi = uid, voulu = coche.checked, r;

@@ -25,14 +25,14 @@ Vous m'avez contacté en mars via SeLoger au sujet d'un bien que j'avais à vend
 
 Aujourd'hui, trouver et acheter prend de plus en plus de temps. Je voulais donc simplement savoir si vous cherchez toujours, et si je peux vous aider.
 
-Si c'est le cas, ce formulaire de quelques minutes me permet de comprendre votre projet :
+Si c'est le cas, prenez quelques minutes pour me dire ce que vous cherchez : je pourrai ainsi vous proposer les biens qui vous correspondent, et non tout le reste.
 ${LIEN}
 
-Vous pourrez y cocher une case si vous acceptez d'être recontacté à ce sujet. Sans cette case, vous ne recevrez pas d'autre relance.
+Sans réponse de votre part, je me permettrai de vous le rappeler, trois fois au maximum.
 
 Je ne vous vends rien avec ce message et il n'y a rien à payer.
 
-Si vous ne cherchez plus, ignorez ce message ou répondez « stop » : je ne vous écrirai plus.
+Si vous ne cherchez plus, répondez « stop » : je ne vous écrirai plus.
 
 Bien à vous,
 Alex Exemple`);
