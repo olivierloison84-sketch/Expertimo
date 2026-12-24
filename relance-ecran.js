@@ -15,8 +15,8 @@
     return v && !isNaN(d.getTime()) ? d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
   }
 
-  /* options : racine, getClient(), getUserId(), getAgent() -> {prenom, nom, reseau}, creerLien(id) -> {url},
-   *           ouvrirGmail(url) -> false si bloqué, ouvrirUrl(url), retour() */
+  /* options : racine, getClient(), getUserId(), getAgent() -> {prenom, nom, reseau, tel}, creerLien(id) -> {url},
+   *           lireWhatsapp(uid), retenirWhatsapp(uid, oui), ouvrirGmail(url) -> false si bloqué, ouvrirUrl(url), retour() */
   function monter(o) {
     var racine = o.racine, doc = racine.ownerDocument, etat;
     function neuf() { return { jeton: etat ? etat.jeton + 1 : 1, uid: null, sel: null, blocs: [], bloc: 0, ouvert: null }; }
@@ -47,8 +47,14 @@
     tete.appendChild(el('h3', 'rel-titre', 'Relance'));
     var explication = el('p', 'rel-note', 'Vous envoyez chaque mail vous-même, depuis votre messagerie. Privency n’envoie rien.');
     var corps = el('div', 'rel-corps');
+    // Choix retenu sur cet appareil : le numéro du profil ne répond-il que sur WhatsApp ?
+    var choix = el('label', 'rel-note rel-choix'), whatsapp = el('input');
+    whatsapp.type = 'checkbox';
+    choix.appendChild(whatsapp);
+    choix.appendChild(doc.createTextNode(' Mon numéro : uniquement sur WhatsApp'));
+    whatsapp.addEventListener('change', function () { if (o.retenirWhatsapp) o.retenirWhatsapp(etat.uid, whatsapp.checked); });
     vider(racine);
-    [tete, explication, corps].forEach(function (n) { racine.appendChild(n); });
+    [tete, explication, choix, corps].forEach(function (n) { racine.appendChild(n); });
 
     function nomDe(c) {
       return (String(c.prenom || '') + ' ' + String(c.nom || '')).replace(/\s+/g, ' ').trim() || 'Contact sans nom';
@@ -80,6 +86,7 @@
         ]);
         if (jeton !== etat.jeton) return;
         etat.uid = uid;
+        whatsapp.checked = !!(o.lireWhatsapp && o.lireWhatsapp(uid));
         var siens = res[0].filter(function (c) { return c.agent_user_id === uid; });
         etat.sel = root.RelanceMail.selectionner(siens, res[1], res[2], new Date());
         etat.blocs = root.RelanceMail.blocs(etat.sel.aEnvoyer);
@@ -233,7 +240,7 @@
           var agent = x[0] || {};
           var mail = root.RelanceMail.composer(e.contact, {
             agentNom: (String(agent.prenom || '') + ' ' + String(agent.nom || '')).trim(),
-            agentReseau: agent.reseau, lien: x[1].url, malgreTout: malgreTout
+            agentReseau: agent.reseau, agentTel: agent.tel, whatsappSeul: whatsapp.checked, lien: x[1].url, malgreTout: malgreTout
           });
           if (mail.erreur) return echec(mail.erreur);
           apercu(e, zone, mail);
