@@ -39,7 +39,7 @@ export function composerRappel({ etape, agentNom, agentReseau, lienFormulaire, l
 
 const signature = (agentNom, agentReseau) => {
   const reseau = propre(agentReseau, 80);
-  return propre(agentNom) + (reseau ? ', conseiller immobilier indépendant (agent commercial) chez ' + reseau : '');
+  return propre(agentNom) + (reseau ? ', conseiller immobilier chez ' + reseau : '');
 };
 
 export function composer({ etape, reponses, agentNom, agentReseau, lienStop }) {

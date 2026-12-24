@@ -19,7 +19,7 @@ const m = mail();
 assert.strictEqual(m.objet, "Votre recherche immobilière est-elle toujours d'actualité ?");
 assert.strictEqual(m.corps, `Bonjour,
 
-Je suis Alex Exemple, conseiller immobilier indépendant (agent commercial) chez Réseau Test.
+Je suis Alex Exemple, conseiller immobilier chez Réseau Test.
 
 Vous m'avez contacté en mars via SeLoger au sujet d'un bien que j'avais à vendre : maison de 4 pièces, 65 m², à Villetest. Pour la plupart des personnes à qui j'écris, cette demande remonte à plusieurs mois.
 

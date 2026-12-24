@@ -112,7 +112,7 @@
     return { objet: 'Votre recherche immobilière est-elle toujours d\'actualité ?', corps: [
       'Bonjour,',
       '',
-      'Je suis ' + nom + ', conseiller immobilier' + (reseau ? ' indépendant (agent commercial) chez ' + reseau : '') + '.',
+      'Je suis ' + nom + ', conseiller immobilier' + (reseau ? ' chez ' + reseau : '') + '.',
       '',
       'Vous m\'avez contacté' + (mois ? ' en ' + mois : '') + ' via ' + p + (b.cas === 'recherche'
         ? ' au sujet de votre recherche immobilière.'
