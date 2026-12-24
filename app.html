@@ -2088,6 +2088,11 @@ details[open] summary .chevron { transform: rotate(90deg); }
 #acq-racine .acq-demande-msg{font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:240px;overflow:auto;margin-top:4px}
 #acq-relance .rel-tete{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 #acq-relance .rel-titre{margin:0;font-size:16px}
+#acq-suivi-auto .acq-suivi{border:1px solid var(--border);border-radius:10px;padding:12px 14px;margin-bottom:16px;background:#fff}
+#acq-suivi-auto .acq-suivi-ligne{display:flex;gap:10px;align-items:center;cursor:pointer;font-size:14px}
+#acq-suivi-auto input{width:20px;height:20px;accent-color:var(--accent);flex:none}
+#acq-suivi-auto .acq-suivi-note{font-size:13px;color:var(--muted);margin-top:8px}
+#acq-suivi-auto .acq-suivi-erreur{font-size:13px;color:#b42318;margin-top:8px}
 #acq-relance .rel-note,#acq-relance .rel-meta,#acq-relance .rel-fait{font-size:13px;color:var(--muted);margin:6px 0;overflow-wrap:anywhere}
 #acq-relance .rel-fait{color:var(--accent);font-weight:600}
 #acq-relance .rel-alerte{font-size:13px;font-weight:600;color:#b54708;background:#fffaeb;border-radius:6px;padding:6px 10px;margin:8px 0}
@@ -2154,6 +2159,7 @@ details[open] summary .chevron { transform: rotate(90deg); }
       <p style="font-size:13px;color:var(--muted);margin:0 0 12px">Les contacts reçus par mail de vos portails, avec leurs demandes. Consultation seulement.</p>
       <div id="acq-zone-liste">
         <button type="button" class="btn btn-sm" id="acq-bouton-relance" onclick="ouvrirRelance()" style="margin-bottom:12px">Relance</button>
+        <div id="acq-suivi-auto"></div>
         <div id="acq-reception"></div>
         <div id="acq-racine"></div>
       </div>
@@ -8272,6 +8278,7 @@ if ('serviceWorker' in navigator) {
 <script src="/contacter-acquereur.js"></script>
 <script src="/acquereurs-ecran.js"></script>
 <script src="/adresse-reception.js"></script>
+<script src="/suivi-auto-reglage.js"></script>
 <script src="/relance-mail.js"></script>
 <script src="/relance-ecran.js"></script>
 <script>
@@ -8331,6 +8338,21 @@ async function _acqChangerStatut(acquereurId, statut) {
   if (!r.ok) throw new Error(j.error || 'La fiche n\'a pas pu être modifiée.');
   return j;
 }
+var _acqSuivi = null;
+function _acqMonterSuivi() {
+  var racine = document.getElementById('acq-suivi-auto');
+  if (_acqSuivi || !racine || !window.SuiviAutoReglage) return _acqSuivi;
+  _acqSuivi = window.SuiviAutoReglage.monter({
+    racine: racine,
+    getClient: function () { return window.privencyAuth; },
+    getUserId: async function () {
+      var s = await window.privencyAuth.auth.getSession();
+      var u = s && s.data && s.data.session && s.data.session.user;
+      return u && u.id ? u.id : null;
+    }
+  });
+  return _acqSuivi;
+}
 var _acqReception = null;
 function _acqMonterReception() {
   if (_acqReception || !window.AdresseReception) return _acqReception;
@@ -8388,6 +8410,8 @@ function ouvrirMesAcquereurs() {
   if (_relEcran) _relEcran.reinitialiser();
   var e = _acqMonter();
   var r = _acqMonterReception();
+  var suivi = _acqMonterSuivi();
+  if (suivi) suivi.ouvrir();
   var cible = window._lienDirect && window._lienDirect.id;
   window._lienDirect = null;
   if (e && cible) e.viser(cible);
@@ -8403,6 +8427,7 @@ function ouvrirMesAcquereurs() {
     var uid = session && session.user && session.user.id ? session.user.id : null;
     if (_acqEcran) _acqEcran.surSession(uid);
     if (_acqReception) _acqReception.surSession(uid);
+    if (_acqSuivi) _acqSuivi.surSession(uid);
     if (_relEcran) _relEcran.surSession(uid);
   });
 })();

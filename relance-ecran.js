@@ -171,7 +171,14 @@
       if (e.relanceLe !== undefined) zone.appendChild(note('Envoyé le ' + formatDate(e.relanceLe) + '.', 'rel-fait'));
       else if (e.dejaContacte) zone.appendChild(note('Déjà contacté.', 'rel-alerte'));
       if (verifier) zone.appendChild(note('À vérifier : ' + e.motif + '.', 'rel-alerte'));
+      var arret = envoye ? bouton('A répondu : arrêter les rappels', function () {
+        arret.disabled = true;
+        Promise.resolve().then(function () { return o.getClient().rpc('rappel_arreter', { p_acquereur: e.contact.id }); })
+          .then(function (r) { if (!r || r.error || r.data !== true) throw new Error(); arret.textContent = 'Rappels arrêtés'; })
+          .catch(function () { arret.disabled = false; arret.textContent = 'Non enregistré, réessayer'; });
+      }) : null;
       zone.appendChild(rangee(
+        arret,
         verifier && !avec ? null : bouton(envoye ? 'Écrire à nouveau' : avec ? 'Écrire quand même' : 'Préparer le mail',
           function () { demarrer(e, zone, avec); }, envoye || avec ? '' : 'rel-principal'),
         bouton('Ne plus contacter', function () { confirmerArret(e, zone); }, 'rel-stop')
