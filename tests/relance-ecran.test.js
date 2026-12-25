@@ -98,6 +98,7 @@ const fiche = o => Object.assign({ id: 'f' + String(++n).padStart(3, '0'), agent
     fiche({ prenom: '<img src=x onerror=alert(1)>', desinscrit_at: null })] });
   assert.deepStrictEqual(s.compteurs(), [1, 0, 0, 1]);
   assert.strictEqual(s.racine.querySelector('img'), null);
+  s.racine.querySelectorAll('.rel-compteur')[3].click(); await stable();
   await s.clic('Écrire quand même');
   assert(s.texte().includes('un bien à Villetest.'));
   ok('« À vérifier » à part ; contenu piégé affiché comme du texte');
@@ -107,6 +108,23 @@ const fiche = o => Object.assign({ id: 'f' + String(++n).padStart(3, '0'), agent
     assert(s.texte().includes('Aucun mail n’est proposé') && !s.boutons('Préparer le mail').length, panne);
   }
   ok('chargement incomplet : aucun mail proposé');
+
+  // historique daté, rappels prévus, et mail préparé mais jamais confirmé
+  const f1 = fiche(), f2 = fiche();
+  s = await monter({ acquereurs: [f1, f2],
+    suivi_contacts: [{ agent_user_id: AGENT, acquereur_id: f1.id, type_mail: 'relance', envoye_le: '2026-12-25T10:00:00Z' }],
+    formulaires_acquereur: [{ acquereur_id: f2.id, rempli_at: null, cree_le: '2026-12-25T11:00:00Z' }],
+    mails_programmes: [{ agent_user_id: AGENT, acquereur_id: f1.id, sequence: 'rappel', etape: 1, statut: 'envoye', envoye_at: '2026-12-29T09:00:00Z' }],
+    suivi_auto: [{ agent_user_id: AGENT, actif: true, active_depuis: '2026-12-24T00:00:00Z' }] });
+  assert(s.texte().includes('envoi non confirmé'));
+  s.racine.querySelectorAll('.rel-compteur')[1].click(); await stable();
+  for (const t of ['1er mail envoyé le 25 décembre à', 'Rappel 1 envoyé le 29 décembre à', 'Rappel 2 prévu le', 'Rappel 3 prévu le', 'En attente de sa réponse'])
+    assert(s.texte().includes(t), t);
+  assert(s.boutons('Il m’a répondu : arrêter les rappels').length === 1);
+  s.racine.querySelectorAll('.rel-compteur')[0].click(); await stable();
+  await s.clic('Oui, je l’ai envoyé');
+  assert.deepStrictEqual([s.ecritures[0][0], s.ecritures[0][1].type_mail, s.ecritures[0][1].acquereur_id], ['suivi_contacts', 'relance', f2.id]);
+  ok('historique daté et confirmation rattrapée');
 
   s.ecran.surSession(null);
   assert(!/Exemple/.test(s.texte()));

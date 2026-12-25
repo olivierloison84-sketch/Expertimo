@@ -8,18 +8,78 @@
 (function (root) {
   'use strict';
 
-  var CHAMPS = 'id, agent_user_id, prenom, nom, email, ville, source_portail, bien_reference, statut, desinscrit_at, a_retirer, dernier_contact_le';
+  var CHAMPS = 'id, agent_user_id, prenom, nom, email, ville, source_portail, bien_reference, statut, desinscrit_at, consentement_at, a_retirer, dernier_contact_le';
+  // Jours après le 1er mail (rappels) ou après l'accord (suivi) : mêmes valeurs qu'en base (supabase-suivi-auto.sql).
+  var DELAIS = { rappel: [4, 10, 21], suivi: [3, 14, 30, 60] };
 
   function formatDate(v) {
     var d = new Date(v);
     return v && !isNaN(d.getTime()) ? d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
   }
 
+  function jourCourt(d) { return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }); }
+  function jourHeure(v) {
+    var d = new Date(v);
+    return v && !isNaN(d.getTime()) ? jourCourt(d) + ' à ' + d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '';
+  }
+
+  /* Ce qui s'est passé et ce qui va se passer pour une personne déjà relancée.
+   * x : { relanceLe, rempliLe, accordLe, mails (mails_programmes), reglage (suivi_auto) }
+   * -> { titre, ton, lignes : [[marque, texte]], rappelsEnCours } */
+  function parcours(x) {
+    var lignes = [['fait', '1er mail envoyé' + (jourHeure(x.relanceLe) ? ' le ' + jourHeure(x.relanceLe) : '')]];
+    var actif = !!(x.reglage && x.reglage.actif && x.reglage.active_depuis);
+    var depuis = actif ? new Date(x.reglage.active_depuis).getTime() : 0;
+    function etapes(sequence, base, nom) {
+      var precedent = 0, envoyes = 0, prevus = 0, arret = false;
+      var prevoir = actif && !!base && new Date(base).getTime() >= depuis;
+      DELAIS[sequence].forEach(function (jours, i) {
+        var m = (x.mails || []).filter(function (q) { return q.sequence === sequence && q.etape === i + 1; })[0];
+        var titre = nom + ' ' + (i + 1);
+        if (m && m.statut === 'envoye') {
+          envoyes++; precedent = new Date(m.envoye_at).getTime();
+          lignes.push(['fait', titre + ' envoyé le ' + jourHeure(m.envoye_at)]);
+        } else if (m && m.statut === 'annule') arret = true;
+        else if (m && m.statut === 'erreur') { arret = true; lignes.push(['stop', titre + ' : non parti (erreur d’envoi)']); }
+        else if (prevoir && !arret) {
+          var quand = Math.max(new Date(base).getTime() + jours * 864e5, precedent ? precedent + 3 * 864e5 : 0);
+          precedent = quand; prevus++;
+          lignes.push(['avenir', titre + ' prévu le ' + jourCourt(new Date(Math.max(quand, Date.now())))]);
+        }
+      });
+      return { envoyes: envoyes, prevus: prevus, arret: arret, prevoir: prevoir };
+    }
+
+    if (x.rempliLe) {
+      etapes('rappel', null, 'Rappel');
+      lignes.push(['fait', 'Formulaire rempli le ' + jourHeure(x.rempliLe)]);
+      if (!x.accordLe) {
+        lignes.push(['stop', 'N’a pas demandé à être recontacté : aucun mail automatique']);
+        return { titre: 'A rempli le formulaire', ton: 'ok', lignes: lignes };
+      }
+      var s = etapes('suivi', x.accordLe, 'Mail de suivi');
+      if (!s.prevoir && !s.envoyes) lignes.push(['stop', 'Pas de mail automatique : suivi éteint au moment de son accord']);
+      return { titre: 'A rempli le formulaire', ton: 'ok', lignes: lignes };
+    }
+
+    var r = etapes('rappel', x.relanceLe, 'Rappel');
+    if (r.arret && (x.mails || []).some(function (q) { return q.motif_annulation === 'a_repondu'; })) {
+      lignes.push(['stop', 'Vous avez noté sa réponse : plus de rappel']);
+      return { titre: 'A répondu', ton: 'ok', lignes: lignes };
+    }
+    if (!r.prevoir && !r.envoyes) {
+      lignes.push(['stop', actif ? 'Aucun rappel : mail envoyé avant l’activation du suivi' : 'Aucun rappel : suivi automatique éteint']);
+      return { titre: 'Envoyé, sans rappel', ton: 'gris', lignes: lignes };
+    }
+    if (r.envoyes === 3) return { titre: 'Sans réponse après 3 rappels', ton: 'gris', lignes: lignes };
+    return { titre: 'En attente de sa réponse', ton: 'attente', lignes: lignes, rappelsEnCours: r.prevus > 0 };
+  }
+
   /* options : racine, getClient(), getUserId(), getAgent() -> {prenom, nom, reseau, tel}, creerLien(id) -> {url},
    *           lireWhatsapp(uid), retenirWhatsapp(uid, oui), ouvrirGmail(url) -> false si bloqué, ouvrirUrl(url), retour() */
   function monter(o) {
     var racine = o.racine, doc = racine.ownerDocument, etat;
-    function neuf() { return { jeton: etat ? etat.jeton + 1 : 1, uid: null, sel: null, blocs: [], bloc: 0, ouvert: null }; }
+    function neuf() { return { jeton: etat ? etat.jeton + 1 : 1, uid: null, sel: null, blocs: [], bloc: 0, ouvert: null, vue: 'envoyer', prepare: {}, rempli: {}, mails: {}, reglage: null }; }
     etat = neuf();
 
     function el(tag, classe, txt) {
@@ -45,7 +105,9 @@
     var tete = el('div', 'rel-tete');
     tete.appendChild(bouton('← Mes acquéreurs', function () { if (o.retour) o.retour(); }));
     tete.appendChild(el('h3', 'rel-titre', 'Relance'));
-    var explication = el('p', 'rel-note', 'Vous envoyez chaque mail vous-même, depuis votre messagerie. Privency n’envoie rien.');
+    var explication = el('ol', 'rel-etapes');
+    ['Cliquez sur « Préparer le mail », puis « Ouvrir dans Gmail ».', 'Envoyez le mail depuis Gmail.', 'Revenez ici et cliquez sur « Oui, envoyé ».']
+      .forEach(function (t) { explication.appendChild(el('li', null, t)); });
     var corps = el('div', 'rel-corps');
     // Choix retenu sur cet appareil : le numéro du profil ne répond-il que sur WhatsApp ?
     var choix = el('label', 'rel-note rel-choix'), whatsapp = el('input');
@@ -82,13 +144,27 @@
         var res = await Promise.all([
           lire(client, 'acquereurs', CHAMPS, uid),
           lire(client, 'suivi_contacts', 'id, agent_user_id, acquereur_id, type_mail, envoye_le', uid),
-          lire(client, 'formulaires_acquereur', 'id, acquereur_id, rempli_at', null)
+          lire(client, 'formulaires_acquereur', 'id, acquereur_id, rempli_at, cree_le', null),
+          // L'historique n'est qu'un affichage : s'il manque, l'envoi reste possible.
+          lire(client, 'mails_programmes', 'id, acquereur_id, sequence, etape, statut, envoye_at, motif_annulation', uid).catch(function () { return null; }),
+          Promise.resolve().then(function () { return client.from('suivi_auto').select('actif, active_depuis').eq('agent_user_id', uid); })
+            .then(function (r) { return r && !r.error && r.data && r.data[0] || null; }).catch(function () { return null; })
         ]);
         if (jeton !== etat.jeton) return;
         etat.uid = uid;
         whatsapp.checked = !!(o.lireWhatsapp && o.lireWhatsapp(uid));
         var siens = res[0].filter(function (c) { return c.agent_user_id === uid; });
         etat.sel = root.RelanceMail.selectionner(siens, res[1], res[2], new Date());
+        res[2].forEach(function (f) {
+          if (f.rempli_at) etat.rempli[f.acquereur_id] = f.rempli_at;
+          else if (f.cree_le && !(etat.prepare[f.acquereur_id] > f.cree_le)) etat.prepare[f.acquereur_id] = f.cree_le;
+        });
+        etat.historique = res[3] !== null;
+        (res[3] || []).forEach(function (m) { (etat.mails[m.acquereur_id] = etat.mails[m.acquereur_id] || []).push(m); });
+        etat.reglage = res[4];
+        // Les mails préparés mais jamais confirmés passent devant.
+        var attente = function (e) { return etat.prepare[e.contact.id] ? 0 : 1; };
+        etat.sel.aEnvoyer.sort(function (a, b) { return attente(a) - attente(b); });
         etat.blocs = root.RelanceMail.blocs(etat.sel.aEnvoyer);
         rendre();
       } catch (e) {
@@ -112,28 +188,37 @@
       return n;
     }
 
-    function section(titre, liste) {
-      if (!liste.length) return null;
-      var d = el('details', 'rel-section');
-      d.appendChild(el('summary', null, titre + ' (' + liste.length + ')'));
-      liste.forEach(function (e) { d.appendChild(ligne(e)); });
-      return d;
+    function listeDe(vue) {
+      var sel = etat.sel, toutes = sel.aEnvoyer.concat(sel.envoyes, sel.signales, sel.retires);
+      var envoyee = function (e) { return e.envoye || sel.envoyes.indexOf(e) >= 0; };
+      var retiree = function (e) { return e.retire || sel.retires.indexOf(e) >= 0; };
+      if (vue === 'envoyes') return toutes.filter(function (e) { return envoyee(e) && !retiree(e); })
+        .sort(function (a, b) { return String(b.relanceLe || '').localeCompare(String(a.relanceLe || '')); });
+      if (vue === 'retires') return toutes.filter(retiree);
+      return sel.signales.filter(function (e) { return !envoyee(e) && !retiree(e); });
     }
 
     function rendre() {
       var n = compteurs();
-      var ouvertes = Array.prototype.map.call(corps.querySelectorAll('details'), function (d) { return d.open; });
       vider(corps);
       var c = el('div', 'rel-compteurs');
-      [['À envoyer', n.aEnvoyer], ['Envoyés', n.envoyes], ['Retirés', n.retires], ['À vérifier', n.aVerifier]].forEach(function (x) {
-        var k = el('div', 'rel-compteur');
-        k.appendChild(el('strong', null, String(x[1])));
-        k.appendChild(el('span', null, x[0]));
+      [['envoyer', 'À envoyer', n.aEnvoyer], ['envoyes', 'Envoyés', n.envoyes], ['retires', 'Retirés', n.retires], ['verifier', 'À vérifier', n.aVerifier]].forEach(function (x) {
+        var k = el('button', 'rel-compteur' + (etat.vue === x[0] ? ' rel-actif' : ''));
+        k.type = 'button';
+        k.setAttribute('aria-pressed', String(etat.vue === x[0]));
+        k.appendChild(el('strong', null, String(x[2])));
+        k.appendChild(el('span', null, x[1]));
+        k.addEventListener('click', function () { etat.vue = x[0]; rendre(); });
         c.appendChild(k);
       });
       corps.appendChild(c);
 
-      if (!etat.blocs.length) corps.appendChild(note('Aucun contact à relancer.'));
+      if (etat.vue !== 'envoyer') {
+        var liste = listeDe(etat.vue);
+        if (etat.vue === 'envoyes' && !etat.historique) corps.appendChild(note('L’historique des rappels n’a pas pu être chargé.', 'rel-alerte'));
+        if (!liste.length) corps.appendChild(note('Personne ici pour le moment.'));
+        liste.forEach(function (e) { corps.appendChild(ligne(e)); });
+      } else if (!etat.blocs.length) corps.appendChild(note('Aucun contact à relancer.'));
       else {
         var precedent = bouton('Précédent', function () { etat.bloc--; etat.ouvert = null; rendre(); });
         var suivant = bouton('Suivant', function () { etat.bloc++; etat.ouvert = null; rendre(); });
@@ -143,10 +228,18 @@
         corps.appendChild(nav);
         etat.blocs[etat.bloc].forEach(function (e) { corps.appendChild(ligne(e)); });
       }
-      [section('À vérifier', etat.sel.signales), section('Déjà envoyés', etat.sel.envoyes)].forEach(function (d) {
-        if (d) corps.appendChild(d);
-      });
-      Array.prototype.forEach.call(corps.querySelectorAll('details'), function (d, i) { d.open = !!ouvertes[i]; });
+    }
+
+    function historique(e) {
+      var c = e.contact;
+      var p = parcours({ relanceLe: e.relanceLe, rempliLe: etat.rempli[c.id], accordLe: c.consentement_at,
+        mails: etat.mails[c.id], reglage: etat.reglage });
+      var boite = el('div', 'rel-parcours');
+      boite.appendChild(el('div', 'rel-statut rel-ton-' + p.ton, p.titre));
+      var ul = el('ul', 'rel-frise');
+      p.lignes.forEach(function (l) { ul.appendChild(el('li', 'rel-' + l[0], l[1])); });
+      boite.appendChild(ul);
+      return { boite: boite, rappelsEnCours: p.rappelsEnCours };
     }
 
     function ligne(e) {
@@ -168,10 +261,19 @@
       var envoye = e.envoye || e.relanceLe !== undefined;
       var verifier = etat.sel.signales.indexOf(e) >= 0 && !envoye;
       var avec = verifier && e.motif !== 'portail non reconnu';
-      if (e.relanceLe !== undefined) zone.appendChild(note('Envoyé le ' + formatDate(e.relanceLe) + '.', 'rel-fait'));
+      var frise = envoye ? historique(e) : null;
+      if (frise) zone.appendChild(frise.boite);
       else if (e.dejaContacte) zone.appendChild(note('Déjà contacté.', 'rel-alerte'));
       if (verifier) zone.appendChild(note('À vérifier : ' + e.motif + '.', 'rel-alerte'));
-      var arret = envoye ? bouton('A répondu : arrêter les rappels', function () {
+      var prepare = !envoye && etat.prepare[e.contact.id];
+      if (prepare) {
+        zone.appendChild(note('Mail préparé le ' + jourHeure(prepare) + ', envoi non confirmé. L’avez-vous envoyé ?', 'rel-alerte'));
+        zone.appendChild(rangee(
+          bouton('Oui, je l’ai envoyé', function () { enregistrer(e, zone); }, 'rel-principal'),
+          bouton('Non, pas envoyé', function () { delete etat.prepare[e.contact.id]; accueil(e, zone); })
+        ));
+      }
+      var arret = frise && frise.rappelsEnCours ? bouton('Il m’a répondu : arrêter les rappels', function () {
         arret.disabled = true;
         Promise.resolve().then(function () { return o.getClient().rpc('rappel_arreter', { p_acquereur: e.contact.id }); })
           .then(function (r) { if (!r || r.error || r.data !== true) throw new Error(); arret.textContent = 'Rappels arrêtés'; })
@@ -180,7 +282,7 @@
       zone.appendChild(rangee(
         arret,
         verifier && !avec ? null : bouton(envoye ? 'Écrire à nouveau' : avec ? 'Écrire quand même' : 'Préparer le mail',
-          function () { demarrer(e, zone, avec); }, envoye || avec ? '' : 'rel-principal'),
+          function () { demarrer(e, zone, avec); }, envoye || avec || prepare ? '' : 'rel-principal'),
         bouton('Ne plus contacter', function () { confirmerArret(e, zone); }, 'rel-stop')
       ));
     }
@@ -277,13 +379,13 @@
       vider(zone);
       zone.appendChild(el('div', 'rel-question', 'Mail envoyé ?'));
       zone.appendChild(rangee(
-        bouton('Oui, envoyé', function () { enregistrer(e, zone, mail); }, 'rel-principal'),
+        bouton('Oui, envoyé', function () { enregistrer(e, zone); }, 'rel-principal'),
         bouton('Rouvrir le mail', function () { apercu(e, zone, mail); }),
         bouton('Non', function () { accueil(e, zone); })
       ));
     }
 
-    function enregistrer(e, zone, mail) {
+    function enregistrer(e, zone) {
       var jeton = etat.jeton;
       vider(zone); zone.appendChild(note('Enregistrement…'));
       Promise.resolve().then(function () {
@@ -297,7 +399,7 @@
         vider(zone);
         zone.appendChild(note('L’envoi n’a pas pu être noté.', 'rel-erreur'));
         zone.appendChild(rangee(
-          bouton('Réessayer', function () { enregistrer(e, zone, mail); }, 'rel-principal'),
+          bouton('Réessayer', function () { enregistrer(e, zone); }, 'rel-principal'),
           bouton('Fermer', function () { accueil(e, zone); })
         ));
       });

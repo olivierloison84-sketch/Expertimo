@@ -2107,13 +2107,24 @@ details[open] summary .chevron { transform: rotate(90deg); }
 #acq-relance .rel-btn{min-height:40px}
 #acq-relance .rel-btn:disabled{opacity:.45;cursor:default}
 #acq-relance .rel-principal{background:var(--accent);color:#fff;border-color:var(--accent)}
-#acq-relance .rel-stop{color:#b42318}
+#acq-relance .rel-btn.rel-stop{color:#b42318}
 #acq-relance .rel-apercu{border:1px solid var(--border);border-radius:8px;padding:10px 12px;background:var(--light);font-size:13px;overflow-wrap:anywhere}
 #acq-relance .rel-apercu-objet{font-weight:600;margin:4px 0 8px}
 #acq-relance .rel-apercu-corps{white-space:pre-wrap}
 #acq-relance .rel-question{font-weight:600;margin-top:8px}
-#acq-relance .rel-section{margin-top:14px}
-#acq-relance .rel-section summary{cursor:pointer;font-weight:600;font-size:14px;padding:6px 0}
+#acq-relance button.rel-compteur{font:inherit;color:inherit;text-align:left;cursor:pointer}
+#acq-relance button.rel-compteur.rel-actif{border:2px solid var(--accent);background:#fff}
+#acq-relance .rel-etapes{margin:8px 0;padding-left:22px;font-size:14px;line-height:1.6}
+#acq-relance .rel-statut{display:inline-block;font-size:13px;font-weight:700;border-radius:999px;padding:4px 12px;margin-top:8px;background:var(--light)}
+#acq-relance .rel-ton-ok{background:var(--accent);color:#fff}
+#acq-relance .rel-ton-attente{background:#fffaeb;color:#b54708}
+#acq-relance .rel-frise{list-style:none;margin:6px 0 0;padding:0;font-size:14px;line-height:1.7}
+#acq-relance .rel-frise li::before{display:inline-block;width:22px;font-weight:700}
+#acq-relance .rel-frise li.rel-fait{font-size:14px;margin:0}
+#acq-relance .rel-frise li.rel-fait::before{content:'✓';color:var(--accent)}
+#acq-relance .rel-avenir{color:var(--muted)}
+#acq-relance .rel-avenir::before{content:'○'}
+#acq-relance .rel-stop::before{content:'–'}
 #acq-reception .acq-rec{border:1px solid var(--border);border-radius:10px;padding:12px 14px;margin-bottom:16px;background:#fff}
 #acq-reception .acq-rec-grand-titre{margin:0 0 8px;font-size:15px}
 #acq-reception .acq-rec-titre{margin:10px 0 6px;font-size:13px;color:var(--muted)}
